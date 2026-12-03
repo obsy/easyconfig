@@ -307,7 +307,7 @@ function proofreadText(input, proofFunction, validReturnCode) {
 			input.style.color = null;
 			removeClasses(e, ['has-error']);
 		} else {
-			input.style.color = 'red';
+			input.style.color = 'var(--ec-danger)';
 			addClasses(e, ['has-error']);
 		}
 	}
@@ -707,7 +707,7 @@ function showError(element, input, msg) {
 	if (input && msg != '') {
 		var t = document.getElementById(input);
 		t.focus();
-		t.style.color = 'red';
+		t.style.color = 'var(--ec-danger)';
 		addClasses(t.closest('div'), ['has-error']);
 	}
 }
@@ -972,7 +972,7 @@ function showMsg(msg, error) {
 	e.innerHTML = msg;
 
 	if (error) {
-		e.style.color = 'red';
+		e.style.color = 'var(--ec-danger)';
 		addClasses(e, ['has-error']);
 	} else {
 		e.style.color = null;
@@ -2978,19 +2978,19 @@ function showstatus() {
 					var status3 = (interfaces[i] === undefined ? '-' : interfaces[i] + '%');
 					switch (data1.interfaces[i].status) {
 						case 'online':
-							css = ' style="color:green";';
+							css = ' style="color:var(--ec-success)";';
 							status1 = 'Dostępny';
 							status2 = formatDuration(data1.interfaces[i].online, true) + '<span class="visible-xs oneline"></span> (od ' + formatDateTime(timestampToDate(Date.now()/1000 - data1.interfaces[i].online)) + ')';
 							break;
 						case 'offline':
-							css = ' style="color:red";';
+							css = ' style="color:var(--ec-danger)";';
 							status1 = 'Niedostępny';
 							status2 = 'przestój ' + formatDuration(data1.interfaces[i].offline, true) + '<span class="visible-xs oneline"></span> (od ' + formatDateTime(timestampToDate(Date.now()/1000 - data1.interfaces[i].offline)) + ')';
 							break;
 						case 'notracking':
 							status1 = 'Bez śledzenia';
 							if (data1.interfaces[i].uptime > 0) {
-								css = ' style="color:green";';
+								css = ' style="color:var(--ec-success)";';
 								status2 = formatDuration(data1.interfaces[i].uptime, true) + '<span class="visible-xs oneline"></span> (od ' + formatDateTime(timestampToDate(Date.now()/1000 - data1.interfaces[i].uptime)) + ')';
 							} else {
 								css = '';
@@ -3517,11 +3517,11 @@ function paramdesc(param, value) {
 	var title = '';
 	switch (param) {
 		case 'rssi':
-			if (pvalue > -65) { color = '#2bdf5a'; description += 'doskonały'; }
-			if (pvalue > -75 && pvalue <= -65 ) { color = '#efff12'; description += 'dobry'; }
-			if (pvalue > -85 && pvalue <= -75 ) { color = '#f8c200'; description += 'słaby'; }
-			if (pvalue > -95 && pvalue <= -85 ) { color = '#fa0000'; description += 'zły'; }
-			if (pvalue <= -95) { color = '#fa0000'; description += 'bardzo zły'; }
+			if (pvalue > -65) { color = 'var(--ec-success)'; description += 'doskonały'; }
+			if (pvalue > -75 && pvalue <= -65 ) { color = 'var(--ec-good)'; description += 'dobry'; }
+			if (pvalue > -85 && pvalue <= -75 ) { color = 'var(--ec-warning)'; description += 'słaby'; }
+			if (pvalue > -95 && pvalue <= -85 ) { color = 'var(--ec-danger)'; description += 'zły'; }
+			if (pvalue <= -95) { color = 'var(--ec-danger)'; description += 'bardzo zły'; }
 			title += "> -65 dBm doskonały\n";
 			title += "> -75 dBm i <= -65 dBm dobry\n";
 			title += "> -85 dBm i <= -75 dBm słaby\n";
@@ -3529,20 +3529,20 @@ function paramdesc(param, value) {
 			title += "<= -95 dBm bardzo zły";
 			break;
 		case 'rsrp':
-			if (pvalue >= -80) { color = '#2bdf5a'; description += 'doskonały'; }
-			if (pvalue >= -90 && pvalue < -80 ) { color = '#efff12'; description += 'dobry'; }
-			if (pvalue >= -100 && pvalue < -90 ) { color = '#f8c200'; description += 'słaby'; }
-			if (pvalue < -100) { color = '#fa0000'; description += 'zły'; }
+			if (pvalue >= -80) { color = 'var(--ec-success)'; description += 'doskonały'; }
+			if (pvalue >= -90 && pvalue < -80 ) { color = 'var(--ec-good)'; description += 'dobry'; }
+			if (pvalue >= -100 && pvalue < -90 ) { color = 'var(--ec-warning)'; description += 'słaby'; }
+			if (pvalue < -100) { color = 'var(--ec-danger)'; description += 'zły'; }
 			title += "> -80 dBm doskonały\n";
 			title += ">= -90 dBm i < -80 dBm dobry\n";
 			title += ">= -100 dBm i < -90 dBm słaby\n";
 			title += "< -100 dBm zły";
 			break;
 		case 'rsrq':
-			if (pvalue >= -10) { color = '#2bdf5a'; description += 'doskonały'; }
-			if (pvalue >= -15 && pvalue < -10 ) { color = '#efff12'; description += 'dobry'; }
-			if (pvalue >= -20 && pvalue < -15 ) { color = '#f8c200'; description += 'słaby'; }
-			if (pvalue < -20) { color = '#fa0000'; description += 'zły'; }
+			if (pvalue >= -10) { color = 'var(--ec-success)'; description += 'doskonały'; }
+			if (pvalue >= -15 && pvalue < -10 ) { color = 'var(--ec-good)'; description += 'dobry'; }
+			if (pvalue >= -20 && pvalue < -15 ) { color = 'var(--ec-warning)'; description += 'słaby'; }
+			if (pvalue < -20) { color = 'var(--ec-danger)'; description += 'zły'; }
 			title += ">= -10 dB doskonały\n";
 			title += ">= -15 dB i < -10 dB dobry\n";
 			title += ">= -20 dB i < -15 dB słaby\n";
@@ -5028,9 +5028,9 @@ function clientscallback(sortby) {
 				}
 				if (show) {
 					html += '<hr><div class="row">';
-					html += '<div class="col-xs-9"><span class="click" onclick="hostnameedit(' + sorted[idx].id + ');">' + (sorted[idx].active_id > -1 ? '<span title="aktywny" style="color:green">&#9679;</span>&nbsp;' : '') + escapeHTML(sorted[idx].displayname) + '</span></div>';
+					html += '<div class="col-xs-9"><span class="click" onclick="hostnameedit(' + sorted[idx].id + ');">' + (sorted[idx].active_id > -1 ? '<span title="aktywny" style="color:var(--ec-success)">&#9679;</span>&nbsp;' : '') + escapeHTML(sorted[idx].displayname) + '</span></div>';
 					html += '<div class="col-xs-3 text-right"><span class="click" title="menu" onclick="hostmenu(' + sorted[idx].id + ');"><i data-feather="more-vertical"></i></span></div>';
-					html += '<div class="col-xs-12">MAC: ' + sorted[idx].mac + ', pierwszy raz: ' + formatDateTime(sorted[idx].first_seen) + (sorted[idx].active_id > -1 ? ', <span style="color:green">aktywny</span>' : ', ostatni raz: ' + formatDateTime(sorted[idx].last_seen)) + '</div>';
+					html += '<div class="col-xs-12">MAC: ' + sorted[idx].mac + ', pierwszy raz: ' + formatDateTime(sorted[idx].first_seen) + (sorted[idx].active_id > -1 ? ', <span style="color:var(--ec-success)">aktywny</span>' : ', ostatni raz: ' + formatDateTime(sorted[idx].last_seen)) + '</div>';
 					html += '</div>';
 				}
 				any_all = true;
@@ -6382,11 +6382,11 @@ function showtraffic() {
 			setDisplay('div_traffic_today_progress', false);
 			setDisplay('div_traffic_currentperiodm_progress', false);
 			setDisplay('div_traffic_currentperiodp_progress', false);
-			var color = '#31708f';
+			var color = 'var(--ec-link)';
 
 			if (traffic_warning_limit > -1) {
 				if (data.traffic_cycle_type == 'd') {
-					if (traffic_today >= traffic_warning_limit) { color = 'red'; }
+					if (traffic_today >= traffic_warning_limit) { color = 'var(--ec-danger)'; }
 
 					var percent = Math.round((traffic_today * 100) / traffic_warning_limit);
 					setValue('traffic_today_progress', ' (' + percent + '% z ' + bytesToSize(traffic_warning_limit) + ')');
@@ -6397,7 +6397,7 @@ function showtraffic() {
 					setValue('traffic_currentperiodp_progress', '');
 				}
 				if (data.traffic_cycle_type == 'm' || data.traffic_cycle_type == 'p') {
-					if (traffic_currentperiodm >= traffic_warning_limit) { e2.style.color = "red"; }
+					if (traffic_currentperiodm >= traffic_warning_limit) { e2.style.color = "var(--ec-danger)"; }
 
 					var percent = Math.round((traffic_currentperiodm * 100) / traffic_warning_limit);
 					setValue('traffic_currentperiodm_progress', ' (' + percent + '% z ' + bytesToSize(traffic_warning_limit) + ')');
@@ -6405,7 +6405,7 @@ function showtraffic() {
 					document.getElementById('div_traffic_currentperiodm_progress1').style.width = percent + '%';
 					setDisplay('div_traffic_currentperiodm_progress', true);
 
-					if (traffic_currentperiodp >= traffic_warning_limit) { e3.style.color = "red"; }
+					if (traffic_currentperiodp >= traffic_warning_limit) { e3.style.color = "var(--ec-danger)"; }
 
 					var percent = Math.round((traffic_currentperiodp * 100) / traffic_warning_limit);
 					setValue('traffic_currentperiodp_progress', ' (' + percent + '% z ' + bytesToSize(traffic_warning_limit) + ')');
@@ -6426,6 +6426,7 @@ function showtraffic() {
 			} else {
 				setValue('traffic_today', '<span class="click" style="color:' + color + '" onclick="hoststatisticsmodal(\'wan\',\'Dziś\',\'d\',1);">' + bytesToSize(traffic_today) + '</span>');
 			}
+			color = 'var(--ec-link)';
 			if (traffic_yesterday == 0) {
 				setValue('traffic_yesterday', 0);
 			} else {
@@ -6941,11 +6942,11 @@ function showvpn() {
 				html += '<div class="col-xs-3 col-sm-3">' + vpntype(sorted[idx].proto) + '</div>';
 				if (sorted[idx].up) {
 					if (sorted[idx].proto == 'zerotier') {
-						html += '<div class="col-xs-7 col-sm-4"><span style="color:green">aktywny</span></div>';
+						html += '<div class="col-xs-7 col-sm-4"><span style="color:var(--ec-success)">aktywny</span></div>';
 						html += '<div class="col-xs-2 col-sm-1 labelright">';
 						html += '<span class="click" onclick="vpnstatuszerotier(\'' + sorted[idx].section + '\');" title="status"><i data-feather="info"></i></span>';
 					} else {
-						html += '<div class="col-xs-7 col-sm-4"><span style="color:green">aktywny</span>, ' + formatDuration(sorted[idx].uptime, false) + ' (od ' + getDateTimeSince(sorted[idx].uptime) + ')</div>';
+						html += '<div class="col-xs-7 col-sm-4"><span style="color:var(--ec-success)">aktywny</span>, ' + formatDuration(sorted[idx].uptime, false) + ' (od ' + getDateTimeSince(sorted[idx].uptime) + ')</div>';
 						html += '<div class="col-xs-2 col-sm-1 labelright">';
 						html += '<span class="click" onclick="vpnstatus(\'' + sorted[idx].interface + '\');" title="status"><i data-feather="info"></i></span>';
 					}
