@@ -193,9 +193,17 @@ function rgb2hex(rgb) {
 
 	rgb = rgb.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
 	function hex(x) {
-		return ("0" + parseInt(x).toString(16)).slice(-2);
+		return ('0' + parseInt(x).toString(16)).slice(-2);
 	}
-	return "#" + hex(rgb[1]) + hex(rgb[2]) + hex(rgb[3]);
+	return '#' + hex(rgb[1]) + hex(rgb[2]) + hex(rgb[3]);
+}
+
+function getCssVariable(variable, fallback) {
+	return getProperty(variable).trim() || fallback;
+}
+
+function getProperty(variable) {
+	return window.getComputedStyle(document.body).getPropertyValue(variable);
 }
 
 function escapeShell(s) {
@@ -2286,9 +2294,8 @@ function showbandwidth(mac, section) {
 	netstat.onwan = null;
 	var bandwidth_arr = []; bandwidth_arr[0] = []; bandwidth_arr[1] = [];
 	var bandwidth_max = []; bandwidth_max['tx'] = 0; bandwidth_max['rx'] = 0;
-	var txcolor = 'green';
-	var rxcolor = 'blue';
-	if (document.body.classList.contains('darkmode')) { rxcolor = '#4CC2FF'; }
+	var txcolor = getCssVariable('--ec-success', 'green');
+	var rxcolor = getCssVariable('--ec-info', 'blue');
 	var bandwidth_legend = [{color: txcolor, elements: ['bandwidth_speed_label_tx', 'bandwidth_speed_tx', 'bandwidth_speed_max_tx']}, {color: rxcolor, elements: ['bandwidth_speed_label_rx', 'bandwidth_speed_rx', 'bandwidth_speed_max_rx']}];
 	livegraph.draw( { element: 'bandwidth', data: bandwidth_arr, legend: bandwidth_legend } );
 
@@ -4464,7 +4471,7 @@ var wifigraph = {
 
 	frame: function (graph) {
 		var ctx = graph.context;
-		var color = rgb2hex(window.getComputedStyle(document.body,null).getPropertyValue('color'));
+		var color = rgb2hex(getProperty('color'));
 		ctx.strokeStyle = '#c0c0c0';
 		ctx.lineWidth = 0.5;
 		ctx.beginPath();
@@ -4638,7 +4645,7 @@ var wifigraph = {
 		graph.width = canvas.width - wifigraph.axisRight - wifigraph.axisLeft;
 		graph.height = canvas.height - wifigraph.axisTop - wifigraph.axisBottom;
 
-		ctx.font = window.getComputedStyle(document.body,null).getPropertyValue('font-size') + ' ' + window.getComputedStyle(document.body,null).getPropertyValue('font-family');
+		ctx.font = getProperty('font-size') + ' ' + getProperty('font-family');
 		graph.context = ctx;
 
 		wifigraph.frame(graph);
@@ -5374,7 +5381,7 @@ function clientslogscallback(first, last) {
 					prev = filtered[idx].event;
 				}
 			}
-			staticgraph.draw({element: 'timelinelogs', data: timelinelogs_arr, ignorefirst: ignorefirst, legend: [{color:'blue'}]});
+			staticgraph.draw({element: 'timelinelogs', data: timelinelogs_arr, ignorefirst: ignorefirst, legend: [ { color: getCssVariable('--ec-link', 'blue') } ]});
 		}
 	}
 }
@@ -9691,7 +9698,7 @@ var livegraph = {
 		ctx.lineTo(graph.axisLeft, livegraph.axisTop + graph.height);
 		ctx.lineTo(graph.axisLeft, livegraph.axisTop);
 		ctx.stroke();
-		ctx.fillStyle = rgb2hex(window.getComputedStyle(document.body,null).getPropertyValue('color'));
+		ctx.fillStyle = rgb2hex(getProperty('color'));
 		var offset;
 		if (graph.axisLeft > 10) {
 			ctx.textAlign = 'right';
@@ -9820,7 +9827,7 @@ var livegraph = {
 		graph.width = canvas.width - livegraph.axisRight - graph.axisLeft;
 		graph.height = canvas.height - livegraph.axisTop - livegraph.axisBottom;
 
-		ctx.font = window.getComputedStyle(document.body,null).getPropertyValue('font-size') + ' ' + window.getComputedStyle(document.body,null).getPropertyValue('font-family');
+		ctx.font = getProperty('font-size') + ' ' + getProperty('font-family');
 		graph.context = ctx;
 
 		graph.max = 1;
@@ -9859,7 +9866,7 @@ var staticgraph = {
 		ctx.lineTo(staticgraph.axisLeft, staticgraph.axisTop + graph.height);
 		ctx.lineTo(staticgraph.axisLeft, staticgraph.axisTop);
 		ctx.stroke();
-		ctx.fillStyle = rgb2hex(window.getComputedStyle(document.body,null).getPropertyValue('color'));
+		ctx.fillStyle = rgb2hex(getProperty('color'));
 
 		var oldwidth = 0;
 		ctx.textAlign = 'center';
@@ -9939,7 +9946,7 @@ var staticgraph = {
 		graph.width = canvas.width - staticgraph.axisRight - staticgraph.axisLeft;
 		graph.height = canvas.height - staticgraph.axisTop - staticgraph.axisBottom;
 
-		ctx.font = window.getComputedStyle(document.body,null).getPropertyValue('font-size') + ' ' + window.getComputedStyle(document.body,null).getPropertyValue('font-family');
+		ctx.font = getProperty('font-size') + ' ' + getProperty('font-family');
 		graph.context = ctx;
 
 		staticgraph.plot(graph);
