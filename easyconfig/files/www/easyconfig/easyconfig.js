@@ -130,6 +130,20 @@ async function loadDefDns() {
 	return raw;
 }
 
+var manuf = null;
+async function loadManuf() {
+	var file = 'manuf.json.gz';
+	var r = await fetch('/easyconfig/' + file, { cache: 'no-cache' });
+	if (!r.ok) {
+		throw new Error(file + ': HTTP ' + r.status);
+	}
+
+	var stream = r.body.pipeThrough(new DecompressionStream('gzip'));
+	var text = await new Response(stream).text();
+	manuf = JSON.parse(text.replace(/^\uFEFF/, ''));
+	return manuf;
+}
+
 async function easyconfig_onload() {
 	showIcon();
 	setTheme(getCookie('easyconfig_darkmode'));
@@ -151,11 +165,23 @@ async function easyconfig_onload() {
 
 	try {
 		defClientTypeOf = await loadDefClientTypeOf();
-		defDns = await loadDefDns();
 	} catch (e) {
 		console.error('Błąd wczytywania konfiguracji: ' + e.message);
 	}
 	defClientTypeOf[''] = 'nieokreślony';
+
+	try {
+		defDns = await loadDefDns();
+	} catch (e) {
+		console.error('Błąd wczytywania konfiguracji: ' + e.message);
+	}
+
+	try {
+		await loadManuf();
+	} catch (e) {
+		manuf = null;
+		console.error('Błąd wczytywania konfiguracji: ' + e.message);
+	}
 
 	var inittoken = '00000000000000000000000000000000';
 	var cookieToken = getCookie('easyconfig_token');
@@ -4245,8 +4271,8 @@ function sitesurveycallback(sortby) {
 			html += '<h4><span class="wordbreak">' + escapeHTML(sorted[idx].ssid) + '</span></h4>';
 			html += sorted[idx].mac;
 
-			var manuf = getmanuf(sorted[idx].mac);
-			if (manuf != '-') { html += '<br>' + manuf; }
+			var vendor = getVendor(sorted[idx].mac);
+			if (vendor) { html += '<br>' + vendor; }
 			if (parseInt(ts - sorted[idx].timestamp) > 0) {html += '<br>widoczność ' + formatDuration(parseInt(ts - sorted[idx].timestamp), true) + ' temu';}
 			if (rogueap) { html += '<br>Wrogi AP'; }
 			html += '</div>';
@@ -4409,16 +4435,11 @@ function sitesurveycallback(sortby) {
 	}
 }
 
-function getmanuf(mac) {
-	var key = mac.substring(0,8).toUpperCase();
-	if (key in manuf) {
-		return manuf[key];
-	} else {
-		if ((parseInt(mac.substring(1,2), 16) & 1<<1) != 0) {
-			return '<i>Adres prywatny</i>';
-		}
-	}
-	return '-';
+function getVendor(mac) {
+    var hex = String(mac).replace(/[^0-9a-fA-F]/g, "").toUpperCase();
+    if (!manuf || hex.length < 6) { return null; }
+    var i = manuf.o[hex.slice(0, 6)];
+    return i === undefined ? null : manuf.v[i];
 }
 
 var wifigraph = {
@@ -5476,7 +5497,7 @@ function hostinfo(id) {
 	var html = '';
 	html += createRowForModal('Nazwa', '<span class="click" onclick="closeMsg();hostnameedit(' + host.id + ');">' + (host.username == '' ? '-' : escapeHTML(host.username)) + '</span>');
 	html += createRowForModal('MAC', host.mac);
-	html += createRowForModal('Producent', getmanuf(host.mac));
+	html += createRowForModal('Producent', getVendor(host.mac) || '-');
 	html += createRowForModal('Nazwa rzeczywista', (host.dhcpname == '' ? '-' : host.dhcpname));
 	html += createRowForModal('Typ klienta', '<span class="click" onclick="closeMsg();hostnameedit(' + host.id + ');">' + (defClientTypeOf[host.typeof] || host.typeof) + '</span>');
 	html += createRowForModal('Typ połączenia', host.type == 1 ? 'przewodowo' : 'bezprzewodowo');

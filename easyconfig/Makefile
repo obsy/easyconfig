@@ -29,6 +29,19 @@ define Package/easyconfig/description
   Easyconfig - prosty system konfiguracji
 endef
 
+define Package/easyconfig-oui
+	SECTION:=admin
+	CATEGORY:=Administration
+	TITLE:=Easyconfig - prosty system konfiguracji (baza OUI)
+	DEPENDS:=+easyconfig
+	MAINTAINER:=Cezary Jackiewicz <cezary@eko.one.pl>
+	PKGARCH:=all
+endef
+
+define Package/easyconfig-oui/description
+  Easyconfig - prosty system konfiguracji (baza OUI)
+endef
+
 define Package/easyconfig/conffiles
 /etc/config/easyconfig
 /etc/easyconfig_leds.user
@@ -36,7 +49,6 @@ define Package/easyconfig/conffiles
 /usr/lib/easyconfig/easyconfig_statistics.json.gz
 /www/easyconfig/def_clienttypeof.json
 /www/easyconfig/def_dns.json
-/www/easyconfig/manuf.js
 endef
 
 define Build/Compile
@@ -83,4 +95,11 @@ define Package/easyconfig/install
 	done
 endef
 
+define Package/easyconfig-oui/install
+	$(INSTALL_DIR) $(1)
+	$(CP) ./files-oui/* $(1)
+	gzip -9n $(1)/www/easyconfig/manuf.json
+endef
+
 $(eval $(call BuildPackage,easyconfig))
+$(eval $(call BuildPackage,easyconfig-oui))
