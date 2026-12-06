@@ -1735,7 +1735,7 @@ upgrade() {
 			echo '{"error":7}'
 			exit 0
 		fi
-		[ "x$arg2" = "x1" ] && PS="" || PS="-n"
+		[ "x$arg2" = "x1" ] && OPT="-u" || OPT="-n"
 
 		if [ ! -e /tmp/sysupgrade.bin ]; then
 			echo '{"error":8}'
@@ -1745,7 +1745,7 @@ upgrade() {
 		T=$(sha256sum /tmp/sysupgrade.bin | awk '{print $1}')
 		if [ "x$T" = "x$arg1" ]; then
 			sync
-			sysupgrade $PS /tmp/sysupgrade.bin
+			sysupgrade "$OPT" /tmp/sysupgrade.bin
 			echo '{"upgrade":"ok"}'
 		else
 			rm /tmp/sysupgrade.bin >/dev/null 2>&1
