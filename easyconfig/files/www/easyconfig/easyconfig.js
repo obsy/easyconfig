@@ -180,7 +180,7 @@ async function easyconfig_onload() {
 		await loadManuf();
 	} catch (e) {
 		manuf = null;
-		console.error('Błąd wczytywania konfiguracji: ' + e.message);
+		console.error('Błąd wczytywania pliku manuf.json.gz: ' + e.message);
 	}
 
 	var inittoken = '00000000000000000000000000000000';
@@ -1563,6 +1563,7 @@ function showconfig() {
 		setValue('system_hostname_label', config.system_hostname);
 		setValue('system_hostname', config.system_hostname);
 		document.title = config.system_hostname;
+		setDisplay('div_restore', config.services.cgiio);
 
 		// firewall
 		setValue('firewall_dmz', config.firewall_dmz);
@@ -3975,6 +3976,153 @@ function okfirstboot() {
 	}, function(status) {
 		showMsg('Błąd pobierania danych!', true);
 	}, true);
+}
+
+function btn_system_backup() {
+	var backup = config.services.cgiio ? okbackup_cgiio : okbackup_legacy;
+	showDialog('Utworzyć kopię zapasową ustawień?', 'Nie', 'Tak', backup);
+}
+
+async function okbackup_legacy() {
+	var path = '/tmp/backup-' + getRandomString() + '.tar.gz';
+
+	function fileCall(method, params) {
+		return new Promise(function (resolve, reject) {
+			ubus('file', method, params, function (reply) {
+				if (reply && reply.result && reply.result[0] === 0) {
+					resolve(reply.result[1]);
+				} else {
+					reject(new Error('Błąd ubus: file.' + method));
+				}
+			}, function () {
+				reject(new Error('Brak połączenia z routerem.'));
+			}, false);
+		});
+	}
+
+	showMsg();
+	try {
+		var result = await fileCall('exec', { command: '/sbin/sysupgrade', params: [ '-u', '-b', path ]});
+		if (!result || result.code !== 0) {
+			throw new Error('Błąd tworzenia kopii zapasowej.');
+		}
+
+		var file = await fileCall('read', { path: path, base64: true });
+		if (!file || !file.data) {
+			throw new Error('Plik kopii zapasowej jest pusty.');
+		}
+
+		var binary = atob(file.data);
+		var bytes = new Uint8Array(binary.length);
+		for (var i = 0; i < binary.length; i++) {
+			bytes[i] = binary.charCodeAt(i);
+		}
+
+		var now = new Date();
+		var stamp = now.getFullYear() + lz(now.getMonth() + 1) + lz(now.getDate()) + '-' + lz(now.getHours()) + lz(now.getMinutes()) + lz(now.getSeconds());
+		var filename = (config.system_hostname || 'OpenWrt') + '-r' + (config.revision ?? '0') + '-' + stamp + '.tgz';
+
+		var url = URL.createObjectURL(new Blob([bytes], { type: 'application/gzip' }));
+		var link = document.createElement('a');
+		link.href = url;
+		link.download = filename;
+		document.body.appendChild(link);
+		link.click();
+		link.remove();
+		setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+	} catch (e) {
+		showMsg(e.message, true);
+	} finally {
+		ubus('file', 'remove', { path: path }, null, null, false);
+		closeMsg();
+	}
+}
+
+function okbackup_cgiio() {
+	var now = new Date();
+	var stamp = now.getFullYear() + lz(now.getMonth() + 1) + lz(now.getDate()) + '-' + lz(now.getHours()) + lz(now.getMinutes()) + lz(now.getSeconds());
+	var filename = (config.system_hostname || 'OpenWrt') + '-r' + (config.revision ?? '0') + '-' + stamp + '.tgz';
+
+	var form = document.createElement('form');
+	form.method = 'POST';
+	form.action = '/cgi-bin/cgi-exec';
+
+	var fields = {
+		sessionid: currentSession.token,
+		command: '/sbin/sysupgrade -u -b -',
+		filename: filename.replace(/[^A-Za-z0-9.-]/g, '-'),
+		mimetype: 'application/gzip'
+	};
+
+	Object.keys(fields).forEach(function (name) {
+		var input = document.createElement('input');
+		input.type = 'hidden';
+		input.name = name;
+		input.value = fields[name];
+		form.appendChild(input);
+	});
+
+	document.body.appendChild(form);
+	form.submit();
+	form.remove();
+}
+
+function btn_system_restore(input) {
+	var file = input.files[0];
+	input.value = '';
+	if (!file) { return; }
+
+	showDialog('Przywrócić ustawienia z pliku <b>' + escapeHTML(file.name) + '</b>?', 'Nie', 'Tak', function(){ okrestore(file); });
+}
+
+async function okrestore(file) {
+	var path = '/tmp/easyconfig-restore-' + getRandomString() + '.tar.gz';
+
+	function run(command, params) {
+		return new Promise(function (resolve, reject) {
+			ubus('file', 'exec', { command: command, params: params }, function (reply) {
+				if (reply?.result?.[0] === 0 && reply.result[1]?.code === 0) {
+					resolve();
+				} else {
+					reject();
+				}
+			}, reject, false);
+		});
+	}
+
+	var form = new FormData();
+	form.append('sessionid', currentSession.token);
+	form.append('filename', path);
+	form.append('filemode', '0600');
+	form.append('filedata', file);
+
+	var errorMsg = 'Nie udało się przesłać kopii zapasowej na router.';
+	try {
+		showMsg('Przesyłanie kopii zapasowej...');
+		var response = await fetch('/cgi-bin/cgi-upload', { method: 'POST', body: form });
+		if (!response.ok) { throw new Error(); }
+
+		var upload = await response.json();
+		if (upload.failure || upload.size !== file.size || !file.size) {
+			throw new Error();
+		}
+
+		showMsg('Sprawdzanie archiwum...');
+		errorMsg = 'Nie udało się odczytać archiwum kopii zapasowej.';
+		await run('/bin/tar', [ '-tzf', path ]);
+
+		showMsg('Przywracanie ustawień...');
+		errorMsg = 'Nie udało się potwierdzić przywrócenia ustawień. Sprawdź stan routera.';
+		await run('/sbin/sysupgrade', [ '-r', path ]);
+	} catch (e) {
+		showMsg(errorMsg, true);
+		return;
+	} finally {
+		ubus('file', 'remove', { path: path }, null, null, false);
+	}
+
+	closeMsg();
+	showDialog('Przywrócono ustawienia. Czy zrestartować router teraz?', 'Nie', 'Tak', okreboot);
 }
 
 /*****************************************************************************/

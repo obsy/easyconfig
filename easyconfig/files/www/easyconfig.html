@@ -854,10 +854,25 @@
 		</div>
 	</div>
 
-	<div class="row">
+	<div class="row space">
 		<div class="col-xs-6 text-right">Przywrócenie ustawień domyślnych</div>
 		<div class="col-xs-6">
 		<input type="button" class="btn btn-default" onclick="btn_system_firstboot();" value="Domyślne ust." title="przywrócenie ustawień domyślnych">
+		</div>
+	</div>
+
+	<div class="row space">
+		<div class="col-xs-6 text-right">Pobierz kopię zapasową</div>
+		<div class="col-xs-6">
+		<input type="button" class="btn btn-default" onclick="btn_system_backup();" value="Pobierz" title="tworzenie kopii zapasowej ustawień">
+		</div>
+	</div>
+
+	<div id="div_restore" class="row" style="display:none;">
+		<div class="col-xs-6 text-right">Przywróć kopię zapasową</div>
+		<div class="col-xs-6">
+			<input type="button" class="btn btn-default" value="Przywróć" title="przywracanie kopii zapasowej ustawień" onclick="document.getElementById('system_restore_file').click();">
+			<input type="file" id="system_restore_file" style="display:none;" accept=".tgz,.tar.gz" onchange="btn_system_restore(this);">
 		</div>
 	</div>
 

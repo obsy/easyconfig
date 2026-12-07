@@ -899,6 +899,12 @@ else
 	echo '"wpsscript":false,'
 fi
 
+if [ -e /usr/libexec/cgi-io ]; then
+	echo '"cgiio":true,'
+else
+	echo '"cgiio":false,'
+fi
+
 echo '},'
 
 echo '}'

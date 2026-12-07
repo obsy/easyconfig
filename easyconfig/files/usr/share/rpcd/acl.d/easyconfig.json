@@ -2,6 +2,7 @@
 	"easyconfig": {
 		"description": "Easyconfig access role",
 		"read": {
+			"cgi-io": [ "exec" ],
 			"ubus": {
 				"*": [ "*" ]
 			},
@@ -10,6 +11,7 @@
 			}
 		},
 		"write": {
+			"cgi-io": [ "upload" ],
 			"ubus": {
 				"*": [ "*" ]
 			},
