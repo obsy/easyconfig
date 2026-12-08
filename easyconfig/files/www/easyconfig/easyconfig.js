@@ -3978,6 +3978,22 @@ function okfirstboot() {
 	}, true);
 }
 
+function fileCall(method, params) {
+	return new Promise(function (resolve, reject) {
+		ubus('file', method, params, function (reply) {
+			var result = reply && reply.result;
+			var ok = result && result[0] === 0 && (method !== 'exec' || (result[1] && result[1].code === 0));
+			if (ok) {
+				resolve(result[1]);
+			} else {
+				reject(new Error('Błąd ubus: file.' + method));
+			}
+		}, function(){
+			reject(new Error('Brak połączenia z routerem.'));
+		}, false);
+	});
+}
+
 function btn_system_backup() {
 	var backup = config.services.cgiio ? okbackup_cgiio : okbackup_legacy;
 	showDialog('Utworzyć kopię zapasową ustawień?', 'Nie', 'Tak', backup);
@@ -3986,26 +4002,10 @@ function btn_system_backup() {
 async function okbackup_legacy() {
 	var path = '/tmp/backup-' + getRandomString() + '.tar.gz';
 
-	function fileCall(method, params) {
-		return new Promise(function (resolve, reject) {
-			ubus('file', method, params, function (reply) {
-				if (reply && reply.result && reply.result[0] === 0) {
-					resolve(reply.result[1]);
-				} else {
-					reject(new Error('Błąd ubus: file.' + method));
-				}
-			}, function () {
-				reject(new Error('Brak połączenia z routerem.'));
-			}, false);
-		});
-	}
-
 	showMsg();
 	try {
-		var result = await fileCall('exec', { command: '/sbin/sysupgrade', params: [ '-u', '-b', path ]});
-		if (!result || result.code !== 0) {
-			throw new Error('Błąd tworzenia kopii zapasowej.');
-		}
+		await fileCall('exec', { command: '/sbin/sysupgrade', params: [ '-u', '-b', path ] })
+			.catch(function(){ throw new Error('Błąd tworzenia kopii zapasowej.'); });
 
 		var file = await fileCall('read', { path: path, base64: true });
 		if (!file || !file.data) {
@@ -4078,18 +4078,6 @@ function btn_system_restore(input) {
 async function okrestore(file) {
 	var path = '/tmp/easyconfig-restore-' + getRandomString() + '.tar.gz';
 
-	function run(command, params) {
-		return new Promise(function (resolve, reject) {
-			ubus('file', 'exec', { command: command, params: params }, function (reply) {
-				if (reply?.result?.[0] === 0 && reply.result[1]?.code === 0) {
-					resolve();
-				} else {
-					reject();
-				}
-			}, reject, false);
-		});
-	}
-
 	var form = new FormData();
 	form.append('sessionid', currentSession.token);
 	form.append('filename', path);
@@ -4109,11 +4097,11 @@ async function okrestore(file) {
 
 		showMsg('Sprawdzanie archiwum...');
 		errorMsg = 'Nie udało się odczytać archiwum kopii zapasowej.';
-		await run('/bin/tar', [ '-tzf', path ]);
+		await fileCall('exec', { command: '/bin/tar', params: [ '-tzf', path ] });
 
 		showMsg('Przywracanie ustawień...');
 		errorMsg = 'Nie udało się potwierdzić przywrócenia ustawień. Sprawdź stan routera.';
-		await run('/sbin/sysupgrade', [ '-r', path ]);
+		await fileCall('exec', { command: '/sbin/sysupgrade', params: [ '-r', path ] });
 	} catch (e) {
 		showMsg(errorMsg, true);
 		return;
