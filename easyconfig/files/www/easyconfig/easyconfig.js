@@ -7621,8 +7621,7 @@ function saveopenvpn() {
 		interface = getRandomString();
 	}
 
-	ubus_call('file', 'write', { 'path': '/tmp/' + interface, 'data': configtext }, function(data) {
-	});
+	var path = '/tmp/' + getRandomString();
 
 	cmd.push('uci set network.' + interface + '=interface');
 	if (config.devicesection) {
@@ -7644,7 +7643,7 @@ function saveopenvpn() {
 		cmd.push('fi');
 		cmd.push('uci set network.' + interface + '.config=$CFG');
 		cmd.push('echo "dev ' + interface + '" > $CFG');
-		cmd.push('sed "/^dev[[:space:]].*/d" /tmp/' + interface + ' >> $CFG');
+		cmd.push('sed "/^dev[[:space:]].*/d" ' + path + ' >> $CFG');
 	} else {
 		cmd.push('uci set network.' + interface + '.proto=none');
 		var section = getValue('vpn_openvpn_section');
@@ -7660,9 +7659,9 @@ function saveopenvpn() {
 		cmd.push(' CFG="/etc/openvpn/' + interface + '"');
 		cmd.push('fi');
 		cmd.push('uci set openvpn.' + section + '.config=$CFG');
-		cmd.push('cat /tmp/' + interface + ' > $CFG');
+		cmd.push('cat ' + path + ' > $CFG');
 	}
-	cmd.push('rm /tmp/' + interface);
+	cmd.push('rm ' + path);
 
 	setVpnFirewall(cmd, interface, getValue('vpn_openvpn_zone_input'), getValue('vpn_openvpn_lanto'));
 
@@ -7698,7 +7697,9 @@ function saveopenvpn() {
 		cmd.push('/etc/init.d/openvpn restart');
 	}
 
-	execute(cmd, showvpn);
+	ubus_call('file', 'write', { 'path': path, 'data': configtext }, function() {
+		execute(cmd, showvpn);
+	});
 }
 
 function cancelpptp() {
