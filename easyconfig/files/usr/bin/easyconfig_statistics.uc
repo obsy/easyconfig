@@ -2,7 +2,7 @@
 'use strict';
 
 //
-// (c) 2023-2024 Cezary Jackiewicz <cezary@eko.one.pl>
+// (c) 2023-2026 Cezary Jackiewicz <cezary@eko.one.pl>
 //
 
 import { readfile, writefile } from "fs";
@@ -120,6 +120,11 @@ if (CONNECTED <= 60) {
 
 db[MAC][IFNAME][day].total_tx = total_tx + dtx;
 db[MAC][IFNAME][day].total_rx = total_rx + drx;
+
+if (db[MAC][IFNAME][day].total_tx == 0 && db[MAC][IFNAME][day].total_rx == 0) {
+	delete db[MAC][IFNAME][day];
+}
+
 db[MAC][IFNAME].last_tx = TX;
 db[MAC][IFNAME].last_rx = RX;
 db[MAC][IFNAME].last_seen = ts_now;
