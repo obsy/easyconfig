@@ -125,7 +125,7 @@ for IFNAME in $TPORTS1; do
 	CNT=${IFNAME##*;}
 	IFNAME=${IFNAME%%;*}
 	PORT=${IFNAME%%.*}
-	PORTS="${PORTS}{\"port\":\"${IFNAME}\",\"speed\":"$(cat /sys/class/net/$IFNAME/speed || echo "-1")",\"macs\":${CNT}},"
+	PORTS="${PORTS}{\"port\":\"${IFNAME}\",\"speed\":"$(cat /sys/class/net/$IFNAME/speed 2>/dev/null || echo "-1")",\"macs\":${CNT}},"
 	"$SWCONFIG" || continue
 
 	VLAN=${IFNAME##*.}
