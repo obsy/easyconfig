@@ -703,11 +703,11 @@ h3 {
 .topo-wire {
   fill: none;
   stroke: var(--tp-line-2);
-  stroke-width: 1.5;
+  stroke-width: 1;
   transition: stroke .4s;
 }
 
-.topo-wire-main { stroke-width: 2.5; }
+.topo-wire-main { stroke-width: 1; }
 .topo-wire-on { stroke: var(--tp-wire-on); }
 .topo-wire-down { stroke: var(--tp-err); stroke-dasharray: 6 4; opacity: .7; }
 
@@ -846,6 +846,13 @@ a.topo-node:focus {
 .topo-node-ap .topo-title { font-size: 14px; }
 
 .topo-node-radio { padding: 8px 11px; }
+.topo-node-ssid .topo-kicker,
+.topo-node-net .topo-kicker {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .topo-node-ssid { padding: 7px 10px; }
 
 .topo-ssid-name {
@@ -961,6 +968,13 @@ a.topo-node:focus {
   min-width: 0;
 }
 
+.topo-branch-nets {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
 .topo-branch-ssids {
   display: flex;
   flex-direction: column;
@@ -1031,6 +1045,8 @@ a.topo-node:focus {
   .topo-branch > .topo-node { justify-self: start; min-width: 220px; }
   .topo-branch-ssids { padding-left: 34px; }
   .topo-branch-ssids .topo-node { min-width: 220px }
+  .topo-branch-nets { justify-self: start; }
+  .topo-branch-nets .topo-node { min-width: 220px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

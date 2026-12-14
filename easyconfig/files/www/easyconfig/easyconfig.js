@@ -2242,6 +2242,9 @@ function netstatPoll() {
 		for (var i = 0; i < topo.ifaces.length; i++) {
 			netstatStore(topo.ifaces[i], topo.ifaces[i], devs, now);
 		}
+		for (var q = 0; q < topo.nets.length; q++) {
+			if (topo.nets[q].device) { netstatStore('n:' + topo.nets[q].section, topo.nets[q].device, devs, now); }
+		}
 		if (wan && netstat.onwan) { netstat.onwan(); }
 	});
 }
@@ -2455,7 +2458,7 @@ var TOPO_BUSY = 50e3;
 var TOPO_RATE_MS = 2000;
 var TOPO_DATA_MS = 10000;
 
-var topo = { key: null, n: null, model: null, data: null, ifaces: [], counters: {}, rates: {}, wires: {}, rateTimer: null, dataTimer: null, pending: false, ro: null, refreshBusy: 0 };
+var topo = { key: null, n: null, model: null, data: null, nets: [], ifaces: [], counters: {}, rates: {}, wires: {}, rateTimer: null, dataTimer: null, pending: false, ro: null, refreshBusy: 0 };
 
 function topoEl(tag, cls, kids) {
 	var e = document.createElement(tag);
@@ -2533,6 +2536,26 @@ function topoSpeed(bps) {
 	return bps > 100e6 ? 3 : bps > 5e6 ? 2 : 1;
 }
 
+function topoExtraSsids(radio) {
+	var out = [];
+	for (var i = 0; i < topo.nets.length; i++) {
+		var w = topo.nets[i].wireless || [];
+		var on = 0;
+		for (var j = 0; j < w.length; j++) {
+			for (var r in w[j]) {
+				if (w[j][r].disabled != 1 && w[j][r].radio_disabled != 1) { on++; }
+			}
+		}
+		for (var j = 0; j < w.length; j++) {
+			var o = w[j][radio];
+			if (o && o.disabled != 1 && o.radio_disabled != 1) {
+				out.push({ ssid: o.ssid, enc: o.encryption, hidden: o.hidden == 1, net: topo.nets[i].description || topo.nets[i].section, sec: topo.nets[i].section, interface: o.interface, clients: on ? (o.clients || 0) : null });
+			}
+		}
+	}
+	return out;
+}
+
 function topoModel(data) {
 	var cur = data.wlan_current_channels || [];
 	var byPhy = {};
@@ -2554,12 +2577,12 @@ function topoModel(data) {
 				break;
 			}
 		}
-		radios.push({ id: devs[i], freq: freq, gen: topoGen(c.wlan_hwmode), disabled: c.wlan_disabled == 1, list: list, cfg: c });
+		radios.push({ id: devs[i], freq: freq, gen: topoGen(c.wlan_hwmode), disabled: c.wlan_disabled == 1, list: list, cfg: c, extra: c.wlan_disabled == 1 ? [] : topoExtraSsids(devs[i]) });
 		seen[c.wlan_phy] = true;
 	}
 	for (var phy in byPhy) {
 		if (!seen[phy]) {
-			radios.push({ id: phy, freq: byPhy[phy][0].freq, gen: '', disabled: false, list: byPhy[phy], cfg: null });
+			radios.push({ id: phy, freq: byPhy[phy][0].freq, gen: '', disabled: false, list: byPhy[phy], cfg: null, extra: [] });
 		}
 	}
 	radios.sort(function(a, b) { return (a.freq || 99999) - (b.freq || 99999); });
@@ -2622,13 +2645,27 @@ function topoBuild(radios, key) {
 			var sn = { iface: r.list[j].interface, tone: null, ico: null };
 			sn.name = topoEl('span');
 			sn.title = topoEl('span', 'topo-title topo-ssid-name', [sn.name]);
+			sn.kicker = topoEl('span', 'topo-kicker');
 			sn.count = topoEl('span', 'topo-sub');
-			sn.el = topoEl('a', 'topo-node topo-node-ssid', [topoEl('span', 'topo-body', [sn.title, sn.count])]);
+			sn.el = topoEl('a', 'topo-node topo-node-ssid', [topoEl('span', 'topo-body', [sn.kicker, sn.title, sn.count])]);
 			sn.el.href = '#';
 			sn.el.draggable = false;
 			sn.el.onclick = function() { btn_pages('clients'); return false; };
 			b.ssids.push(sn);
 			col.appendChild(sn.el);
+		}
+		for (var k = 0; k < r.extra.length; k++) {
+			var xn = { iface: r.extra[k].interface, extra: true, tone: null, ico: null };
+			xn.name = topoEl('span');
+			xn.title = topoEl('span', 'topo-title topo-ssid-name', [xn.name]);
+			xn.kicker = topoEl('span', 'topo-kicker');
+			xn.count = topoEl('span', 'topo-sub');
+			xn.el = topoEl('a', 'topo-node topo-node-ssid', [topoEl('span', 'topo-body', [xn.kicker, xn.title, xn.count])]);
+			xn.el.href = '#';
+			xn.el.draggable = false;
+			xn.el.onclick = function() { btn_pages('networks'); return false; };
+			b.ssids.push(xn);
+			col.appendChild(xn.el);
 		}
 		b.wrap = topoEl('div', 'topo-branch', [b.el, col]);
 		n.radios.push(b);
@@ -2644,7 +2681,21 @@ function topoBuild(radios, key) {
 	n.lan.href = '#';
 	n.lan.draggable = false;
 	n.lan.onclick = function() { btn_pages('clients'); return false; };
-	n.branches.appendChild(topoEl('div', 'topo-branch', [n.lan]));
+	var netCol = topoEl('div', 'topo-branch-nets', [n.lan]);
+	n.nets = [];
+	for (var q = 0; q < topo.nets.length; q++) {
+		var nn = { id: topo.nets[q].section };
+		nn.kicker = topoEl('span', 'topo-kicker');
+		nn.title = topoEl('span', 'topo-title topo-mono');
+		nn.sub = topoEl('span', 'topo-sub');
+		nn.el = topoEl('a', 'topo-node topo-node-radio topo-node-net', [topoEl('span', 'topo-body', [nn.kicker, nn.title, nn.sub])]);
+		nn.el.href = '#';
+		nn.el.draggable = false;
+		nn.el.onclick = function() { btn_pages('networks'); return false; };
+		n.nets.push(nn);
+		netCol.appendChild(nn.el);
+	}
+	n.branches.appendChild(topoEl('div', 'topo-branch', [netCol]));
 
 	path.appendChild(n.gw);
 	path.appendChild(n.link);
@@ -2672,9 +2723,16 @@ function topoUpdate(data) {
 			names.push(radios[i].list[j].interface);
 			ifaces.push(radios[i].list[j].interface);
 		}
-		key.push(radios[i].id + ':' + names.join(','));
+		var xs = [];
+		for (var k = 0; k < radios[i].extra.length; k++) {
+			var x = radios[i].extra[k];
+			xs.push(x.ssid + ':' + (x.interface || ''));
+			if (x.interface) { ifaces.push(x.interface); }
+		}
+		key.push(radios[i].id + ':' + names.join(',') + '+' + xs.join(','));
 	}
 	key = key.join('|');
+	for (var q = 0; q < topo.nets.length; q++) { key += '#n' + topo.nets[q].section; }
 	var path = document.getElementById('topo-path');
 	if (!path) { return; }
 	if (!topo.n || topo.key !== key || !path.contains(topo.n.gw)) { topoBuild(radios, key); }
@@ -2724,13 +2782,13 @@ function topoPaint() {
 		var b = n.radios[i], r = radios[i];
 		var first = r.list.length ? r.list[0] : null;
 		var rr = topoRadioRate(b);
-		var off = r.disabled || !r.list.length;
+		var off = r.disabled || (!r.list.length && !r.extra.length);
 		topoClass(b.el, 'topo-node topo-node-radio' + (off ? ' topo-node-off' : ''));
 		topoClass(b.badge, 'topo-band topo-band-' + topoBandClass(r.freq));
 		topoText(b.badge, topoBandLabel(r.freq));
 		topoText(b.gen, r.gen);
 		topoText(b.title, first && first.channel ? 'Kanał ' + first.channel + ' · ' + (first.width || 20) + ' MHz' : 'Kanał -');
-		topoText(b.sub, r.disabled ? 'Wyłączone' : !r.list.length ? 'Nieaktywne' : rr ? '↓ ' + topoBits(rr.tx).v + ' ' + topoBits(rr.tx).u : '-');
+		topoText(b.sub, r.disabled ? 'Wyłączone' : (!r.list.length && !r.extra.length) ? 'Nieaktywne' : rr ? '↓ ' + topoBits(rr.tx).v + ' ' + topoBits(rr.tx).u : '-');
 		b.active = !!(rr && rr.rx + rr.tx > TOPO_BUSY);
 		b.rate = rr ? rr.rx + rr.tx : 0;
 		for (var j = 0; j < b.ssids.length; j++) {
@@ -2751,8 +2809,28 @@ function topoPaint() {
 			topoClass(sn.el, 'topo-node topo-node-ssid' + (clients ? '' : ' topo-node-idle'));
 			topoText(sn.name, l.ssid ? (l.ssid + hidden) : '-' );
 			topoText(sn.count, topoClients(clients));
+			topoText(sn.kicker, 'Sieć lokalna');
 			var sr = topo.rates[sn.iface];
 			sn.active = !!(sr && sr.rx + sr.tx > TOPO_BUSY);
+		}
+		for (var k = 0; k < r.extra.length; k++) {
+			var xn = b.ssids[r.list.length + k], x = r.extra[k];
+			if (!xn) { continue; }
+			var xtone = x.enc == 'none' ? 'unlock' : 'lock';
+			if (xn.tone !== xtone) {
+				if (xn.ico) { xn.title.removeChild(xn.ico); }
+				xn.ico = topoIcon(xtone, 'topo-icon-sm');
+				xn.title.insertBefore(xn.ico, xn.name);
+				xn.tone = xtone;
+			}
+			topoText(xn.name, x.ssid ? (x.ssid + (x.hidden ? ' (ukryta)' : '')) : '-');
+			var er = xn.iface ? topo.rates[xn.iface] : null;
+			xn.rate = er ? er.rx + er.tx : 0;
+			xn.active = xn.rate > TOPO_BUSY;
+			topoText(xn.count, x.net);
+			topoText(xn.kicker, x.net);
+			topoText(xn.count, x.clients === null ? '' : topoClients(x.clients));
+			topoClass(xn.el, 'topo-node topo-node-ssid' + (x.clients ? '' : ' topo-node-idle'));
 		}
 	}
 
@@ -2760,6 +2838,17 @@ function topoPaint() {
 	topoText(n.lanTitle, config.lan_ipaddr || '-');
 	topoText(n.lanSub, topoClients(data.lan_clients || 0));
 	topoClass(n.lan, 'topo-node topo-node-radio topo-node-net' + (data.lan_clients ? '' : ' topo-node-idle'));
+	for (var q = 0; q < n.nets.length && q < topo.nets.length; q++) {
+		var nd = topo.nets[q], nc = nd.lan_clients || 0;
+		topoText(n.nets[q].kicker, nd.description || nd.section);
+		topoText(n.nets[q].title, nd.ipaddr || '-');
+		topoText(n.nets[q].sub, topoClients(nc));
+		topoClass(n.nets[q].el, 'topo-node topo-node-radio topo-node-net' + (nc ? '' : ' topo-node-idle'));
+		var nr = topo.rates['n:' + nd.section];
+		n.nets[q].lan_clients = nc;
+		n.nets[q].rate = nr ? nr.rx + nr.tx : 0;
+		n.nets[q].active = n.nets[q].rate > TOPO_BUSY;
+	}
 
 	topoSchedule();
 }
@@ -2772,8 +2861,11 @@ function topoWireList() {
 		var b = n.radios[i];
 		out.push({ key: 'r:' + b.id, from: n.ap, to: b.el, active: b.active, speed: topoSpeed(b.rate) });
 		for (var j = 0; j < b.ssids.length; j++) {
-			out.push({ key: 's:' + b.id + ':' + j, from: b.el, to: b.ssids[j].el, active: b.ssids[j].active, speed: 1 });
+			out.push({ key: 's:' + b.id + ':' + j, from: b.el, to: b.ssids[j].el, active: b.ssids[j].active, speed: topoSpeed(b.ssids[j].rate || 0) });
 		}
+	}
+	for (var q = 0; q < n.nets.length; q++) {
+		out.push({ key: 'n:' + n.nets[q].id, from: n.ap, to: n.nets[q].el, active: false, still: !!n.nets[q].lan_clients, speed: 1 });
 	}
 	out.push({ key: 'lan', from: n.ap, to: n.lan, active: false, still: !!(topo.data && topo.data.lan_clients), speed: 1 });
 	return out;
@@ -2867,6 +2959,9 @@ function topoTick() {
 	for (var i = 0; i < topo.ifaces.length; i++) {
 		topoCount(topo.ifaces[i]);
 	}
+	for (var q = 0; q < topo.nets.length; q++) {
+		topoCount('n:' + topo.nets[q].section);
+	}
 	topoPaint();
 }
 
@@ -2881,11 +2976,19 @@ function topoRefresh() {
 		updateStatus(data);
 		topoUpdate(data);
 	});
+	ubus_call_nomsg('easyconfig', 'networks', {}, function(data) {
+		if (!topo.dataTimer) { return; }
+		topo.nets = (data && data.networks) ? data.networks : [];
+		if (topo.data) { topoUpdate(topo.data); }
+	});
 }
 
 function topoStart() {
 	if (!topo.rateTimer) { topo.rateTimer = setInterval(topoTick, TOPO_RATE_MS); }
-	if (!topo.dataTimer) { topo.dataTimer = setInterval(topoRefresh, TOPO_DATA_MS); }
+	if (!topo.dataTimer) {
+		topo.dataTimer = setInterval(topoRefresh, TOPO_DATA_MS);
+		topoRefresh();
+	}
 }
 
 function topoStop() {
@@ -2902,7 +3005,7 @@ function updateStatus(data) {
 	setValue('system_load', data.system_load);
 	setValue('system_time', data.system_time == '' ? '-' : formatDateTime(data.system_time));
 	setValue('wlan_clients', data.wlan_clients + ' &rarr;');
-	setValue('lan_clients', data.lan_clients + ' &rarr;');
+	setValue('lan_clients', data.alllan_clients + ' &rarr;');
 	setValue('wan_rx', data.wan_rx == '' ? '-' : '<span class="click" onclick="showbandwidth(\'\',\'\');">' + bytesToSize(data.wan_rx) + '</span>');
 	setValue('wan_tx', data.wan_tx == '' ? '-' : '<span class="click" onclick="showbandwidth(\'\',\'\');">' + bytesToSize(data.wan_tx) + '</span>');
 	setValue('wan_uptime', formatDuration(data.wan_uptime, false));
@@ -2955,7 +3058,7 @@ function updateStatus(data) {
 				html += '<td style="padding:5px;text-align:center"' + (sorted[idx].macs > 0 ? ' title="Połączonych klientów: ' + sorted[idx].macs + '"' : '') + '><i data-feather="wire' + (sorted[idx].speed > 0 ? '2' : '1') + '">x</i><br>' + portLabel(sorted[idx].port);
 				html += '<br>' + networkspeed(sorted[idx].speed);
 				html += '</td>';
-				if (((idx + 1) % 5) == 0 && (idx + 1) < sorted.length) {
+				if (((idx + 1) % 6) == 0 && (idx + 1) < sorted.length) {
 					html += '</tr><tr>';
 				}
 			}
@@ -4829,20 +4932,7 @@ var remote_hosts;
 
 function showclients() {
 	ubus_call('easyconfig', 'clients', {}, function(data) {
-
-		if ((data.ports).length > 0) {
-			for (var idx = 0, n = (data.ports_swconfig).length; idx < n; idx++) {
-				var idx1 = (data.ports).findIndex(x => x.port === data.ports_swconfig[idx].port);
-				if (idx1 > -1) {
-					(data.ports).splice(idx1, 1);
-				}
-				(data.ports).push({'port': ((data.ports_swconfig[idx]).role == 'wan' ? 'wan' : (data.ports_swconfig[idx]).role + (data.ports_swconfig[idx]).id), 'speed': (data.ports_swconfig[idx]).speed, 'macs': -1});
-			}
-			if ((data.ports).length > 0) {
-				physicalports = data.ports;
-				portsmapping = data.ports_mapping;
-			}
-		}
+		portsmapping = data.ports_mapping;
 
 		if (data.remote_clients) { remote_clients = data.remote_clients; }
 		if (data.remote_hosts) { remote_hosts = data.remote_hosts; }
@@ -5123,10 +5213,7 @@ function clientscallback(sortby) {
 				html += 'MAC: ' + sorted[idx].mac + (sorted[idx].ip == '' ? '' : ', IP: ' + sorted[idx].ip) + ', ';
 				if (sorted[idx].type == 1) {
 					html += 'przewodowo';
-					var obj = physicalports.find(o => o.port === sorted[idx].port);
-					if (obj) {
-						html += ' ' + portLabel(sorted[idx].port);
-					}
+					html += ' ' + portLabel(sorted[idx].port);
 					html += ', ' + escapeHTML(sorted[idx].network) + '</div>';
 				} else {
 					html += 'bezprzewodowo ' + hrband(sorted[idx].band) + ', ' + sorted[idx].signal + ' dBm, ' + escapeHTML(sorted[idx].network) + ', wysłano: ' + bytesToSize(sorted[idx].tx) + ', pobrano: ' + bytesToSize(sorted[idx].rx) + ', ' + sorted[idx].percent + '% udziału w ruchu, połączony ' + formatDuration(sorted[idx].connected, false) + '</div>';
@@ -5143,10 +5230,7 @@ function clientscallback(sortby) {
 				html += '<div class="col-xs-3 hidden-xs" title="sposób połączenia">';
 				if (sorted[idx].type == 1) {
 					html += 'przewodowo';
-					var obj = physicalports.find(o => o.port === sorted[idx].port);
-					if (obj) {
-						html += '<br>' + portLabel(sorted[idx].port);
-					}
+					html += '<br>' + portLabel(sorted[idx].port);
 					html += '</div>';
 					html += '<div class="col-xs-2"></div>';
 				} else {
@@ -5639,10 +5723,7 @@ function hostinfo(id) {
 	html += createRowForModal('Typ połączenia', host.type == 1 ? 'przewodowo' : 'bezprzewodowo');
 	if (host.active) {
 		if (host.type == 1) {
-			var obj = physicalports.find(o => o.port === host.port);
-			if (obj) {
-				html += createRowForModal('Port', portLabel(host.port));
-			}
+			html += createRowForModal('Port', portLabel(host.port));
 		}
 		if (host.type == 2) {
 			html += createRowForModal('Pasmo', hrband(host.band));

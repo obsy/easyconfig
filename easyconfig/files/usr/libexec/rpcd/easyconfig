@@ -58,6 +58,22 @@ findsection() {
 	done
 }
 
+findsectionwithoption() {
+	local SECS=$(uci show ${1} | awk -F[.=] '/='${2}'$/{print $2}')
+	for SEC in $SECS; do
+		local p1=".$(uci -q -d. get ${1}.${SEC}.${3})."
+		local p2=$(uci -q get ${1}.${SEC}.${5})
+		case "$p1" in
+			*".$4."*)
+				if [ "x${p2}" = "x${6}" ]; then
+					echo ${SEC}
+					break
+				fi
+				;;
+		esac
+	done
+}
+
 simslot() {
 	echo ',"simslot":{'
 	case $(cat /tmp/sysinfo/board_name) in
@@ -208,24 +224,27 @@ if [ -n "$IFNAME" ]; then
 fi
 
 WLAN_CLIENTS=0
+ALLLAN_CLIENTS=0
 LAN_CLIENTS=0
-TPORTS1=""
-BRIDGE=$(ubus call network.interface.lan status | jsonfilter -e @.l3_device)
-if [ -e /sys/class/net/$BRIDGE/bridge ]; then
-	T=$(brctl showmacs $BRIDGE 2>/dev/null)
+BPORTS=""
+for B in /sys/class/net/*/bridge; do
+	B=${B%/bridge}
+	BRIDGE="${B##*/}"
+	BRIDGEMACS=$(brctl showmacs $BRIDGE 2>/dev/null)
 	for I in $(find /sys/class/net/$BRIDGE/ -type l -name lower_*); do
 		IFNAME=${I##*lower_}
 		if [ -e $I/phy80211 ]; then
 			CNT=$(iw dev $IFNAME station dump 2>/dev/null | grep -c Station)
-			WLAN_CLIENTS=$((WLAN_CLIENTS+CNT))
+			WLAN_CLIENTS=$((WLAN_CLIENTS + CNT))
 		else
 			PORTID=$(printf "%d" $(cat /sys/class/net/$BRIDGE/brif/$IFNAME/port_no))
-			CNT=$(echo "$T" | awk '/^\s*'$PORTID'\s.*no/{print $2}' | sort -u | wc -l)
-			TPORTS1="${TPORTS1} ${IFNAME};${CNT}"
-			LAN_CLIENTS=$((LAN_CLIENTS+CNT))
+			CNT=$(echo "$BRIDGEMACS" | awk '/^\s*'$PORTID'\s.*no/{print $2}' | sort -u | wc -l)
+			BPORTS="${BPORTS} ${IFNAME};${CNT}"
+			ALLLAN_CLIENTS=$((ALLLAN_CLIENTS + CNT))
+			[ $BRIDGE = "br-lan" ] && LAN_CLIENTS=$((LAN_CLIENTS + CNT))
 		fi
 	done
-fi
+done
 
 show_vpn_up | jsonfilter -q -e '@.result[*].up' | grep -q "true" && VPN_UP="true"
 
@@ -234,9 +253,21 @@ echo '"system_uptime":"'$SYSTEM_UPTIME'",'
 echo '"system_load":"'$SYSTEM_LOAD'",'
 echo '"system_time":"'$SYSTEM_TIME'",'
 echo '"wlan_clients":'$WLAN_CLIENTS','
+echo '"alllan_clients":'$ALLLAN_CLIENTS','
 echo '"lan_clients":'$LAN_CLIENTS','
 
-show_ports "$TPORTS1"
+T1=$(jsonfilter -i /etc/board.json -q -e '@.network.lan.ports' | jsonfilter -q -e '@.*')
+T2=$(jsonfilter -i /etc/board.json -q -e '@.network.wan.ports' | jsonfilter -q -e '@.*')
+T3=$(jsonfilter -i /etc/board.json -q -e '@.network.lan.device' -e '@.network.wan.device')
+for PORT in $T1 $T2 $T3; do
+	if grep "^\s*${PORT}:" -q /proc/net/dev; then
+		case " $BPORTS " in
+			*" $PORT;"*) ;;
+			*) BPORTS="$BPORTS $PORT;0" ;;
+		esac
+	fi
+done
+show_ports "$BPORTS"
 
 echo '"wan_rx":"'$WAN_RX'",'
 echo '"wan_tx":"'$WAN_TX'",'
@@ -976,7 +1007,6 @@ show_clients() {
 LEASEFILE=$(uci -q get dhcp.@dnsmasq[0].leasefile || echo "/tmp/dhcp.leases")
 NETWORKS=$(uci show network | awk -F. '/\.proto='\''static'\''$/{print $2}')
 WIRELESSSTATUS=$(ubus call network.wireless status 2>/dev/null || echo '{}')
-TPORTS1=""
 echo '{"result":['
 for SEC in $NETWORKS; do
 	[ "$SEC" = "loopback" ] && continue
@@ -1018,7 +1048,6 @@ for SEC in $NETWORKS; do
 					echo "{${M},\"active\":true,\"type\":2,\"band\":${BAND},\"phy\":\"${PHY}\"${CAPA},\"section\":\"${SEC}\",\"network\":\"${NETWORK}\"$(client_data $MAC)${IP}},"
 				done
 			else
-				TPORTS1="${TPORTS1} ${IFNAME};0"
 				PORTID=$(printf "%d" $(cat /sys/class/net/$BRIDGE/brif/$IFNAME/port_no))
 				for M in $(echo "$BRIDGEMACS" | awk '/^\s*'$PORTID'\s.*no/{print $2}' | sort -u); do
 					IP=$(awk '/'${M}'/{printf ",\"ip\":\"%s\",\"dhcpname\":\"%s\"", $3, $4}' $LEASEFILE)
@@ -1076,7 +1105,9 @@ fi
 fi
 
 echo '],'
-show_ports "$TPORTS1"
+echo '"ports_mapping":'
+jsonfilter -q -i /etc/board_ports.json -e '@' || echo '[]'
+echo ','
 
 if ubus list | grep -q usteer; then
 	echo '"remote_hosts":'$(ubus call usteer remote_info)","
@@ -2420,28 +2451,32 @@ wolwakeup() {
 
 show_networks() {
 	echo '{'
-	T=$(jsonfilter -i /etc/board.json -e '@.network.lan.ports' | jsonfilter -q -e '@.*')
-	[ -z "$T" ] && T=$(jsonfilter -i /etc/board.json -e '@.network.lan.device')
 	echo '"ports":['
 	if [ ! -e /sbin/swconfig ]; then
-		for PORT in $T; do
-			NETWORK=""
-			DESCRIPTION=""
-			BRIDGE=$(uci show network | awk -F. '/'\'''$PORT''\''/{print $2}')
-			if [ -n "$BRIDGE" ] && [ "x$(uci -q get network.$BRIDGE.type)" = "xbridge" ]; then
-				DEVICE=$(uci -q get network.$BRIDGE.name)
-				if [ -n "$DEVICE" ]; then
-					NETWORK=$(findsection network interface device $DEVICE proto static)
-					[ -n "$NETWORK" ] && DESCRIPTION=$(escapeJSON "$(uci -q get network.$NETWORK.description)")
+		T1=$(jsonfilter -i /etc/board.json -q -e '@.network.lan.ports' | jsonfilter -q -e '@.*')
+		T2=$(jsonfilter -i /etc/board.json -q -e '@.network.wan.ports' | jsonfilter -q -e '@.*')
+		T3=$(jsonfilter -i /etc/board.json -q -e '@.network.lan.device' -e '@.network.wan.device')
+		for PORT in $T1 $T2 $T3; do
+			if grep "^\s*${PORT}:" -q /proc/net/dev; then
+				NETWORK=""
+				DESCRIPTION=""
+				BRIDGE=$(findsectionwithoption network device ports $PORT type bridge)
+				if [ -n "$BRIDGE" ]; then
+					DEVICE=$(uci -q get network.$BRIDGE.name)
+					if [ -n "$DEVICE" ]; then
+						NETWORK=$(findsection network interface device $DEVICE proto static)
+						[ -n "$NETWORK" ] && DESCRIPTION=$(escapeJSON "$(uci -q get network.$NETWORK.description)")
+					fi
 				fi
+				echo '{"port":"'$PORT'","network":"'$NETWORK'","bridge":"'$BRIDGE'","description":"'$DESCRIPTION'"},'
 			fi
-			echo '{"port":"'$PORT'","network":"'$NETWORK'","bridge":"'$BRIDGE'","description":"'$DESCRIPTION'"},'
 		done
 	fi
 	echo '],'
 	echo '"ports_mapping":'
 	jsonfilter -q -i /etc/board_ports.json -e '@' || echo '[]'
 	echo ','
+	WIRELESSSTATUS=$(ubus call network.wireless status 2>/dev/null || echo '{}')
 	echo '"networks":['
 	NETWORKS=$(uci show network | awk -F. '/\.proto='\''static'\''$/{print $2}')
 	for SEC in $NETWORKS; do
@@ -2474,6 +2509,8 @@ show_networks() {
 		echo '"wireless":['
 
 		BUTTON="false"
+
+		WLAN_CLIENTS=0
 		RADIOS=$(uci -q show wireless | awk -F. '/type=/{print $2}')
 		for R in $RADIOS; do
 			echo '{"'$R'":{'
@@ -2512,7 +2549,15 @@ show_networks() {
 			echo '"isolate":'${WLAN_ISOLATE:-0}','
 			echo '"hidden":'${WLAN_HIDDEN:-0}','
 			echo '"macaddr":"'$WLAN_MACADDR'",'
-			echo '"section":"'$WLAN_SEC'"'
+			echo '"section":"'$WLAN_SEC'",'
+			CNT=0
+			if [ -n "$WLAN_SEC" ]; then
+				IFNAME=$(jsonfilter -s "$WIRELESSSTATUS" -e '@.'$R'.interfaces[@.section="'$WLAN_SEC'"].ifname')
+				CNT=$(iw dev $IFNAME station dump 2>/dev/null | grep -c Station)
+				WLAN_CLIENTS=$((WLAN_CLIENTS + CNT))
+			fi
+			echo '"clients":'${CNT}','
+			echo '"interface":"'${IFNAME}'"'
 			echo '}},'
 		done
 
@@ -2526,20 +2571,16 @@ show_networks() {
 			[ -n "$TPORTS" ] && TPORTS='"'${TPORTS// /\",\"}'"'
 		fi
 		echo '"wire":['${TPORTS}'],'
-		WLAN_CLIENTS=0
 		LAN_CLIENTS=0
 		if [ -e /sys/class/net/$BRIDGE/bridge ]; then
-			T=$(brctl showmacs $BRIDGE 2>/dev/null)
+			BRIDGEMACS=$(brctl showmacs $BRIDGE 2>/dev/null)
 			for I in $(find /sys/class/net/$BRIDGE/ -type l -name lower_*); do
 				IFNAME=${I##*lower_}
-				if [ -e $I/phy80211 ]; then
-					CNT=$(iw dev $IFNAME station dump 2>/dev/null | grep -c Station)
-					WLAN_CLIENTS=$((WLAN_CLIENTS+CNT))
-				else
+				if [ ! -e $I/phy80211 ]; then
 					if [ -e /sys/class/net/$BRIDGE/brif/$IFNAME/port_no ]; then
 						PORTID=$(printf "%d" $(cat /sys/class/net/$BRIDGE/brif/$IFNAME/port_no))
-						CNT=$(echo "$T" | awk '/^\s*'$PORTID'\s.*no/{print $2}' | wc -l)
-						LAN_CLIENTS=$((LAN_CLIENTS+CNT))
+						CNT=$(echo "$BRIDGEMACS" | awk '/^\s*'$PORTID'\s.*no/{print $2}' | wc -l)
+						LAN_CLIENTS=$((LAN_CLIENTS + CNT))
 					fi
 				fi
 			done
