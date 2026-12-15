@@ -87,10 +87,6 @@ hr {
   border-color: var(--ec-danger);
 }
 
-.has-error .form-control:focus {
-  box-shadow: 0 0 0 2px var(--ec-danger);
-}
-
 .has-error .help-block, .has-error .control-label, .has-error .form-control-feedback,
 .text-danger {
   color: var(--ec-danger);
@@ -1052,4 +1048,9 @@ a.topo-node:focus {
 @media (prefers-reduced-motion: reduce) {
   .topo * { animation: none !important; transition: none !important; }
   .topo-flow-on { opacity: .8; }
+}
+
+.switch:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

@@ -249,7 +249,7 @@
 	</div>
 
 	<div id="div_status_lan">
-		<h3 class="section">Gnizada sieciowe</h3>
+		<h3 class="section">Gniazda sieciowe</h3>
 		<div class="row">
 			<div class="col-xs-6 text-right">Połączonych klientów</div>
 			<div class="col-xs-6">
@@ -840,35 +840,35 @@
 		</div>
 	</div>
 
-	<div class="row space">
+	<div class="row">
 		<div class="col-xs-6 text-right">Wersja oprogramowania</div>
 		<div class="col-xs-6">
 		<p id="firmware_version">-</p>
 		</div>
 	</div>
 
-	<div class="row space">
+	<div class="row margintop">
 		<div class="col-xs-6 text-right">Restart urządzenia</div>
 		<div class="col-xs-6">
 		<input type="button" class="btn btn-default" onclick="btn_system_reboot();" value="Restart" title="ponowne uruchomienie urządzenia">
 		</div>
 	</div>
 
-	<div class="row space">
+	<div class="row margintop">
 		<div class="col-xs-6 text-right">Przywrócenie ustawień domyślnych</div>
 		<div class="col-xs-6">
 		<input type="button" class="btn btn-default" onclick="btn_system_firstboot();" value="Domyślne ust." title="przywrócenie ustawień domyślnych">
 		</div>
 	</div>
 
-	<div class="row space">
+	<div class="row margintop">
 		<div class="col-xs-6 text-right">Pobierz kopię zapasową</div>
 		<div class="col-xs-6">
 		<input type="button" class="btn btn-default" onclick="btn_system_backup();" value="Pobierz" title="tworzenie kopii zapasowej ustawień">
 		</div>
 	</div>
 
-	<div id="div_restore" class="row" style="display:none;">
+	<div id="div_restore" class="row margintop" style="display:none;">
 		<div class="col-xs-6 text-right">Przywróć kopię zapasową</div>
 		<div class="col-xs-6">
 			<input type="button" class="btn btn-default" value="Przywróć" title="przywracanie kopii zapasowej ustawień" onclick="document.getElementById('system_restore_file').click();">
@@ -2981,10 +2981,21 @@
 		</div>
 
 		<div id="div_network_wire_header_template" style="display:none;">
-			<h3 class="section">Porty sieciowe</h3>
-			<div class="row">
-				<div class="col-xs-4 col-sm-3 text-right"><p>Nazwa portu</p></div>
-				<div class="col-xs-8 col-sm-9"><p>Dołączony&nbsp;&nbsp;&nbsp;Przypisanie do sieci</p></div>
+			<h3 class="section">Gniazda sieciowe</h3>
+			<div class="row space">
+				<div class="col-xs-4 col-sm-3 text-right">
+					<p>Nazwa gniazda</p>
+				</div>
+				<div class="col-xs-8 col-sm-9">
+					<div class="row">
+						<div class="col-xs-12 col-sm-4">
+							<p>Dołączony</p>
+						</div>
+						<div class="col-xs-12 col-sm-8 text-left">
+							<p>Przypisany do sieci</p>
+						</div>
+					</div>
+				</div>
 				<input id="network_port_cnt" type="hidden">
 			</div>
 		</div>
@@ -2993,12 +3004,17 @@
 				<input id="network_port_data_idx" type="hidden">
 				<label for="network_port_idx" class="col-xs-4 col-sm-3 control-label"><span id="network_port_label_idx"></span></label>
 				<div class="col-xs-8 col-sm-9">
-				<label class="switch">
-					<input id="network_port_idx" type="checkbox">
-					<div class="slider round"></div>
-				</label>
-				<span class="hidden-xs control-label labelleft"><em><small class="form-text text-muted"><span id="network_port_desc1_idx"></span></small></em></span>
-				<div class="visible-xs"><em><small class="form-text text-muted"><span id="network_port_desc2_idx"></span></small></em></div>
+					<div class="row">
+						<div class="col-xs-12 col-sm-4">
+							<label class="switch">
+								<input id="network_port_idx" type="checkbox">
+								<div class="slider round"></div>
+							</label>
+						</div>
+						<div class="col-xs-12 col-sm-8 text-left">
+							<span id="network_port_description_idx"></span>
+						</div>
+					</div>
 				</div>
 			</div>
 		</div>

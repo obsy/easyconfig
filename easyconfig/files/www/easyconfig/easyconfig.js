@@ -1860,9 +1860,13 @@ function saveconfig() {
 						cmd.push('uci set network.' + wan_vlan_section + '.vid=' + vlan);
 						cmd.push('uci set network.wan.device=' + config.wan_ifname_default + '.' + vlan);
 					}
+
 				}
+				cmd.push('for SEC in $(uci show network | awk -F[.=] \'/=device$/{print $2}\'); do');
+				cmd.push(' [ "x$(uci -q get network.${SEC}.type)" = "xbridge" ] || continue');
+				cmd.push(' uci -q del_list network.${SEC}.ports=' + config.wan_ifname_default);
+				cmd.push('done');
 				if (config.lan_bridge_section) {
-					cmd.push('uci -q del_list network.' + config.lan_bridge_section + '.ports=' + config.wan_ifname_default);
 					if (use_wanport && getValue('wan_waninlan')) {
 						cmd.push('uci add_list network.' + config.lan_bridge_section + '.ports=' + config.wan_ifname_default);
 					}
@@ -7967,7 +7971,7 @@ function okremovewireguard() {
 	var interface = getValue('dialog_val');
 	cmd.push('ifdown ' + interface);
 	cmd.push('uci -q del network.' + interface);
-	cmd.push('T=$(uci show network | awk -F [=.] \'/=wireguard_' + interface + '$/{print $2}\' | sort -r)');
+	cmd.push('T=$(uci show network | awk -F[.=] \'/=wireguard_' + interface + '$/{print $2}\' | sort -r)');
 	cmd.push('for i in $T; do uci -q del network.$i; done');
 	cmd.push('uci -q del firewall.' + interface);
 	cmd.push('uci -q del firewall.f1' + interface);
@@ -8098,7 +8102,7 @@ function savewireguard() {
 		}
 	}
 
-	cmd.push('T=$(uci show network | awk -F [=.] \'/=wireguard_' + interface + '$/{print $2}\' | sort -r)');
+	cmd.push('T=$(uci show network | awk -F[.=] \'/=wireguard_' + interface + '$/{print $2}\' | sort -r)');
 	cmd.push('for i in $T; do uci -q del network.$i; done');
 
 	cnt = parseInt(getValue('vpn_wireguard_peers')) || 0;
@@ -9117,10 +9121,13 @@ function networkdetails(data) {
 			setValue('network_port_data_' + i, btoa(JSON.stringify(json.ports[i])));
 			setValue('network_port_label_' + i, portLabel(json.ports[i].port));
 			setValue('network_port_' + i, json.wire.indexOf(json.ports[i].port) > -1);
-			var desc = json.ports[i].description == '' ? json.ports[i].network : escapeHTML(json.ports[i].description);
-			if (desc == 'lan') { desc = 'Sieć lokalna'; }
-			setValue('network_port_desc1_' + i, desc);
-			setValue('network_port_desc2_' + i, desc);
+			if (json.ports[i].port == config.wan_ifname) {
+				json.ports[i].description = 'Internet';
+				document.getElementById('network_port_' + i).disabled = true;
+			}
+			var description = json.ports[i].description == '' ? json.ports[i].network : escapeHTML(json.ports[i].description);
+			if (description == 'lan') { description = 'Sieć lokalna'; }
+			setValue('network_port_description_' + i, description);
 		}
 	}
 
