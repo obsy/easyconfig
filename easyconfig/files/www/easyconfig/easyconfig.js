@@ -201,6 +201,14 @@ async function easyconfig_onload() {
 	}
 }
 
+function jsonEncode(data) {
+	return btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(data))));
+}
+
+function jsonDecode(data) {
+	return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(data), c => c.charCodeAt(0))));
+}
+
 function string2color(str) {
 	var hash = 0;
 	for (var i = 0; i < str.length; i++) {
@@ -8841,7 +8849,7 @@ function showwol() {
 			html += '</div>';
 			for (var idx = 0; idx < sorted.length; idx++) {
 				html += '<hr><div class="row space">';
-				html += '<div class="col-xs-6 click" onclick="woldetails(\'' + btoa(JSON.stringify(sorted[idx])) + '\')">' + (sorted[idx].description == '' ? sorted[idx].mac : escapeHTML(sorted[idx].description)) + '</div>';
+				html += '<div class="col-xs-6 click" onclick="woldetails(\'' + jsonEncode(sorted[idx]) + '\')">' + (sorted[idx].description == '' ? sorted[idx].mac : escapeHTML(sorted[idx].description)) + '</div>';
 				html += '<div class="col-xs-4">' + sorted[idx].mac + '</div>';
 				html += '<div class="col-xs-2 labelright"><span class="click" onclick="wolwakeup(\'' + sorted[idx].section + '\');" title="wybudź"><i data-feather="power"></i></span></div>';
 				html += '</div>';
@@ -8859,7 +8867,7 @@ function showwol() {
 function woldetails(data) {
 	var json = {};
 	try {
-		json = JSON.parse(atob(data));
+		json = jsonDecode(data);
 	} catch (e) {
 		json.section = '';
 		json.description = '';
@@ -8981,7 +8989,7 @@ function shownetworks() {
 					sorted[idx].description = sorted[idx].section;
 				}
 				html += '<hr><div class="row space">';
-				html += '<div class="col-xs-5 click" onclick="networkdetails(\'' + btoa(JSON.stringify(sorted[idx])) + '\')">' + escapeHTML(sorted[idx].description) + '</div>';
+				html += '<div class="col-xs-5 click" onclick="networkdetails(\'' + jsonEncode(sorted[idx]) + '\')">' + escapeHTML(sorted[idx].description) + '</div>';
 				if (has_wireless) {
 					if (sorted[idx].wlan_clients == 0) {
 						html += '<div class="col-xs-3">0</div>';
@@ -9036,7 +9044,7 @@ function shownetworks() {
 		}
 
 		document.getElementById('btn_network_new').addEventListener('click', function() {
-			networkdetails(btoa(JSON.stringify(newnetwork)));
+			networkdetails(jsonEncode(newnetwork));
 		});
 	});
 }
@@ -9058,7 +9066,7 @@ function networkswifitoggle(section) {
 }
 
 function networkdetails(data) {
-	var json = JSON.parse(atob(data));
+	var json = jsonDecode(data);
 
 	setValue('network_data', data);
 	showError('network_error', '', '');
@@ -9118,7 +9126,7 @@ function networkdetails(data) {
 		for (var i = 0; i < cnt; i++) {
 			html = ('<div>' + document.getElementById('div_network_wire_template').innerHTML + '</div>').replaceAll('_idx', '_' + i);
 			document.getElementById('div_network_interfaces_content').insertAdjacentHTML('beforeend', html);
-			setValue('network_port_data_' + i, btoa(JSON.stringify(json.ports[i])));
+			setValue('network_port_data_' + i, jsonEncode(json.ports[i]));
 			setValue('network_port_label_' + i, portLabel(json.ports[i].port));
 			setValue('network_port_' + i, json.wire.indexOf(json.ports[i].port) > -1);
 			if (json.ports[i].port == config.wan_ifname) {
@@ -9145,7 +9153,7 @@ function removenetwork() {
 }
 
 function okremovenetwork() {
-	var json = JSON.parse(atob(getValue('dialog_val')));
+	var json = jsonDecode(getValue('dialog_val'));
 
 	var cmd = [];
 	if (json.section) {
@@ -9203,7 +9211,7 @@ function savenetwork() {
 		return;
 	}
 
-	var json = JSON.parse(atob(getValue('network_data')));
+	var json = jsonDecode(getValue('network_data'));
 	if (json.section == '') {
 		json.section = getRandomString();
 		cmd.push('uci set network.' + json.section + '=interface');
@@ -9406,7 +9414,7 @@ function savenetwork() {
 	var cnt = parseInt(getValue('network_port_cnt')) || 0;
 	var portdata;
 	for (var idx = 0; idx < cnt; idx++) {
-		portdata = JSON.parse(atob(getValue('network_port_data_' + idx)));
+		portdata = jsonDecode(getValue('network_port_data_' + idx));
 		if (getValue('network_port_' + idx)) {
 			cmd.push('uci -q del_list network.' + portdata.bridge + '.ports=' + portdata.port);
 			cmd.push('uci add_list network.' + json.bridge + '.ports=' + portdata.port);
