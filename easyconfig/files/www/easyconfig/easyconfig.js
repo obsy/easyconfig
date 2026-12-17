@@ -9129,7 +9129,21 @@ function networkdetails(data) {
 			setValue('network_port_data_' + i, jsonEncode(json.ports[i]));
 			setValue('network_port_label_' + i, portLabel(json.ports[i].port));
 			setValue('network_port_' + i, json.wire.indexOf(json.ports[i].port) > -1);
-			if (json.ports[i].port == config.wan_ifname) {
+			var portForInternet = false;
+			switch(config.wan_proto) {
+				case 'static':
+				case 'dhcp':
+					if (json.ports[i].port == config.wan_ifname) {
+						portForInternet = true;
+					}
+					break;
+				case 'pppoe':
+					if (json.ports[i].port == config.wan_device) {
+						portForInternet = true;
+					}
+					break;
+			}
+			if (portForInternet) {
 				json.ports[i].description = 'Internet';
 				document.getElementById('network_port_' + i).disabled = true;
 			}
