@@ -1,4 +1,12 @@
 {
+	"unauthenticated": {
+		"description": "Easyconfig prelogin",
+		"read": {
+			"ubus": {
+				"easyconfig": [ "prelogin" ]
+			}
+		}
+	},
 	"easyconfig": {
 		"description": "Easyconfig access role",
 		"read": {

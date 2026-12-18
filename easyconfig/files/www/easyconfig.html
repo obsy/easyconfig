@@ -83,9 +83,10 @@
 					</div>
 				</div>
 			</form>
-			<div class="text-center">
+			<div class="text-center space">
 				<input type="button" class="btn btn-primary" id="loginbtn" onclick="login();" value="Logowanie">
 			</div>
+			<div id="prelogin"></div>
 		</div>
 	</div>
 </div>
@@ -709,6 +710,28 @@
 				<input id="firewall_flowoffloading" type="checkbox">
 				<div class="slider round"></div>
 			</label>
+			</div>
+		</div>
+
+		<div class="form-group">
+			<label for="system_notes" class="col-xs-4 col-sm-3 control-label">Opis systemu</label>
+			<div class="col-xs-8 col-sm-9">
+			<textarea id="system_notes" class="form-control" rows="6" onkeyup="proofreadLengthRange(this, 0, 4096);"></textarea>
+			<em><small class="form-text text-muted"><a href="#" onclick="markdownPreview(); return false;">podgląd opisu</a>, można używać składni Markdown: <a href="#" onclick="markdownHelp(); return false">pomoc</a></small></em>
+			</div>
+		</div>
+
+		<div class="form-group">
+			<label for="system_notes_showprelogin" class="col-xs-4 col-sm-3 control-label">Pokaż opis na stronie logowania</label>
+			<div class="col-xs-8 col-sm-9">
+				<div class="row">
+					<div class="col-xs-6">
+						<label class="switch">
+						<input id="system_notes_showprelogin" type="checkbox">
+						<div class="slider round"></div>
+						</label>
+					</div>
+				</div>
 			</div>
 		</div>
 	</form>
@@ -3053,6 +3076,122 @@
 		</div>
 	</div>
 </div>
+
+<div id="div_markdownhelp" class="modal">
+	<div class="row modal-content">
+		<h3>Składnia Markdown</h3>
+		<p class="lead">Przegląd obsługiwanych poleceń</p>
+		<div class="table-responsive">
+			<table class="table table-striped table-bordered">
+			<thead>
+				<tr><th>Opis</th><th>Sposób wpisania</th><th>Wynik</th></tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td>Nagłówek (poziomy 1–6)</td>
+					<td><pre># Tytuł
+## Podtytuł
+###### Najmniejszy</pre></td>
+					<td><strong>Tytuł</strong>, podtytuł itd. – więcej znaków <code>#</code> oznacza mniejszy nagłówek</td>
+				</tr>
+				<tr>
+					<td>Akapit</td>
+					<td><pre>Pierwszy akapit
+
+Drugi akapit</pre></td>
+					<td>Pusta linia oddziela akapity</td>
+				</tr>
+				<tr>
+					<td>Pogrubienie</td>
+					<td><code>**tekst**</code> lub <code>__tekst__</code></td>
+					<td><strong>tekst</strong></td>
+				</tr>
+				<tr>
+					<td>Kursywa</td>
+					<td><code>*tekst*</code> lub <code>_tekst_</code></td>
+					<td><em>tekst</em></td>
+				</tr>
+				<tr>
+					<td>Przekreślenie</td>
+					<td><code>~~tekst~~</code></td>
+					<td><del>tekst</del></td>
+				</tr>
+				<tr>
+					<td>Kod w linii</td>
+					<td><code>`kod`</code></td>
+					<td><code>kod</code></td>
+				</tr>
+				<tr>
+					<td>Blok kodu</td>
+					<td><pre>```
+linia 1
+linia 2
+```</pre></td>
+				<td>Tekst bez formatowania, czcionką o stałej szerokości</td>
+				</tr>
+				<tr>
+					<td>Link</td>
+					<td><code>[opis](https://eko.one.pl)</code></td>
+					<td><a href="https://eko.one.pl">opis</a></td>
+				</tr>
+				<tr>
+					<td>Obrazek</td>
+					<td><code>![opis](obraz.png)</code></td>
+					<td>Obrazek z tekstem alternatywnym „opis”</td>
+				</tr>
+				<tr>
+					<td>Lista punktowana</td>
+					<td><pre>- pierwszy
+- drugi</pre> (może być też <code>*</code> lub <code>+</code>)</td>
+					<td><ul><li>pierwszy</li><li>drugi</li></ul></td>
+				</tr>
+				<tr>
+					<td>Lista numerowana</td>
+					<td><pre>1. pierwszy
+2. drugi</pre></td>
+					<td><ol><li>pierwszy</li><li>drugi</li></ol></td>
+				</tr>
+				<tr>
+					<td>Cytat</td>
+					<td><code>&gt; cytowany tekst</code></td>
+					<td><blockquote>cytowany tekst</blockquote></td>
+				</tr>
+				<tr>
+					<td>Wyrównanie akapitu</td>
+					<td>
+						<code>&lt;-tekst</code> (do lewej)<br>
+						<code>-&gt;tekst&lt;-</code> (do środka)<br>
+						<code>-&gt;tekst</code> (do prawej)<br>
+						<code>&lt;&gt;tekst&lt;&gt;</code> (wyjustowany)
+					</td>
+					<td>
+						<p class="text-left">do lewej</p>
+						<p class="text-center">do środka</p>
+						<p class="text-right">do prawej</p>
+						<p class="text-justify">wyjustowany do obu marginesów - pod warunkiem że tekst jest dostatecznie długi</p>
+					</td>
+				</tr>
+				<tr>
+					<td>Linia pozioma</td>
+					<td><code>---</code> (także <code>***</code> lub <code>___</code>)</td>
+					<td><hr></td>
+				</tr>
+			</tbody>
+			</table>
+		</div>
+
+		<h3>Uwagi</h3>
+		<ul class="text-muted">
+			<li>Spacja po znaku <code>#</code> w nagłówku jest opcjonalna: <code>#Tytuł</code> i <code># Tytuł</code> dają to samo.</li>
+			<li>Znacznik wyrównania obejmuje jedną linię, czyli jeden akapit. Wewnątrz można używać pogrubienia, kursywy i linków.</li>
+			<li>Surowy HTML wpisany w tekście jest wyświetlany jako zwykły tekst i nie interpretowany.</li>
+			<li>Linki zaczynające się od <code>javascript:</code> są blokowane.</li>
+			<li>Formatowanie w linii (pogrubienie, kursywa, linki) działa wewnątrz akapitów, list, cytatów i nagłówków, nie działa wewnątrz kodu.</li>
+			<li>Nieobsługiwane: listy zagnieżdżone, tabele i cytaty wieloliniowe.</li>
+		</ul>
+	</div>
+</div>
+
 
 <div id="div_msg" class="modal">
 	<div id="msgtxt" class="modal-content text-center">

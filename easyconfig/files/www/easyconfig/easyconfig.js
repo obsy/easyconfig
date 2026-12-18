@@ -199,6 +199,12 @@ async function easyconfig_onload() {
 			currentSession.token = inittoken;
 		}, false);
 	}
+
+	ubus_call_nomsg('easyconfig', 'prelogin', {}, function(data) {
+		if (data.response.length > 0) {
+			setValue('prelogin', parseMarkdown((data.response[0]).replace(/\\n/g, '\n')));
+		}
+	});
 }
 
 function jsonEncode(data) {
@@ -1176,6 +1182,153 @@ function execute(cmd, callback) {
 	});
 }
 
+function markdownHelp() {
+	setDisplay('div_markdownhelp', true);
+	var mdhelp = document.getElementById('div_markdownhelp');
+
+	function close() {
+		mdhelp.style.display = 'none';
+		window.removeEventListener('click', onClick);
+		document.removeEventListener('keydown', onKey);
+	}
+	function onClick(event) {
+		if (event.target === mdhelp) { close(); }
+	}
+	function onKey(event) {
+		if (event.key === 'Escape') { close(); }
+	}
+
+	window.addEventListener('click', onClick);
+	document.addEventListener('keydown', onKey);
+}
+
+function markdownPreview() {
+	var val = getValue('system_notes');
+	if (val.length > 0) {
+		showMsg('<div class="text-left">' + parseMarkdown(val) + '</div>');
+	} else {
+		showMsg('Brak opisu do podglądu');
+	}
+}
+
+function parseMarkdown(md) {
+	var text = String(md).replace(/\r\n?/g, '\n');
+
+	text = text
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;');
+
+	var blocks = [];
+	text = text.replace(/```[^\n]*\n([\s\S]*?)```/g, function (m, code) {
+		blocks.push('<pre><code>' + code.replace(/\n$/, '') + '</code></pre>');
+		return '\u0000' + (blocks.length - 1) + '\u0000';
+	});
+
+	function inline(s) {
+		var codes = [];
+		s = s.replace(/`([^`]+)`/g, function (m, c) {
+			codes.push('<code>' + c + '</code>');
+			return '\u0001' + (codes.length - 1) + '\u0001';
+		});
+		function safeUrl(u) {
+			return /^(https?:|mailto:|\/|#|\.)/i.test(u) || !/^[a-z][a-z0-9+.-]*:/i.test(u) ? u : '#';
+		}
+		s = s
+			.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (m, alt, url) {
+				return '<img src="' + safeUrl(url) + '" alt="' + alt + '">';
+			})
+			.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, label, url) {
+				return '<a href="' + safeUrl(url) + '">' + label + '</a>';
+			})
+			.replace(/\*\*(.+?)\*\*|__(.+?)__/g, function (m, a, b) {
+				return '<strong>' + (a || b) + '</strong>';
+			})
+			.replace(/\*(.+?)\*|\b_(.+?)_\b/g, function (m, a, b) {
+				return '<em>' + (a || b) + '</em>';
+			})
+			.replace(/~~(.+?)~~/g, '<del>$1</del>');
+		return s.replace(/\u0001(\d+)\u0001/g, function (m, i) {
+			return codes[i];
+		});
+	}
+
+	var lines = text.split('\n');
+	var out = [];
+	var para = [];
+	var listType = null;
+	var m, al;
+
+	function alignLine(l) {
+		var t = l.trim();
+		var r;
+		if ((r = t.match(/^-&gt;\s*(\S.*?)\s*&lt;-$/))) return ['center', r[1]];
+		if ((r = t.match(/^&lt;&gt;\s*(\S.*?)\s*&lt;&gt;$/))) return ['justify', r[1]];
+		if ((r = t.match(/^-&gt;\s*(\S.*)$/))) return ['right', r[1]];
+		if ((r = t.match(/^&lt;-\s*(\S.*)$/))) return ['left', r[1]];
+		return null;
+	}
+
+	function flushPara() {
+		if (para.length) {
+			out.push('<p>' + inline(para.join(' ')) + '</p>');
+			para = [];
+		}
+	}
+	function closeList() {
+		if (listType) {
+			out.push('</' + listType + '>');
+			listType = null;
+		}
+	}
+
+	for (var i = 0; i < lines.length; i++) {
+		var line = lines[i];
+
+		if (/^\s*$/.test(line)) {
+			flushPara();
+			closeList();
+		} else if (/^\u0000\d+\u0000$/.test(line.trim())) {
+			flushPara();
+			closeList();
+			out.push(blocks[parseInt(line.replace(/\u0000/g, ''), 10)]);
+		} else if ((m = line.match(/^(#{1,6})\s*(\S.*?)(?:\s+#+)?\s*$/))) {
+			flushPara();
+			closeList();
+			out.push('<h' + m[1].length + '>' + inline(m[2]) + '</h' + m[1].length + '>');
+		} else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+			flushPara();
+			closeList();
+			out.push('<hr>');
+		} else if ((al = alignLine(line))) {
+			flushPara();
+			closeList();
+			out.push('<p style="text-align:' + al[0] + '">' + inline(al[1]) + '</p>');
+		} else if ((m = line.match(/^&gt;\s?(.*)$/))) {
+			flushPara();
+			closeList();
+			out.push('<blockquote>' + inline(m[1]) + '</blockquote>');
+		} else if ((m = line.match(/^\s*([-*+]|\d+\.)\s+(.*)$/))) {
+			flushPara();
+			var type = /\d/.test(m[1]) ? 'ol' : 'ul';
+			if (listType !== type) {
+				closeList();
+				out.push('<' + type + '>');
+				listType = type;
+			}
+			out.push('<li>' + inline(m[2]) + '</li>');
+		} else {
+			closeList();
+			para.push(line.trim());
+		}
+	}
+	flushPara();
+	closeList();
+
+	return out.join('\n');
+}
+
 /*****************************************************************************/
 
 function login() {
@@ -1637,6 +1790,10 @@ function showconfig() {
 
 		setValue('datarec_period', config.datarec_period);
 		setValue('firewall_flowoffloading', config.services.flowoffloading);
+
+		// description
+		setValue('system_notes', (config.notes).replace(/\\n/g, '\n'));
+		setValue('system_notes_showprelogin', config.notes_showprelogin == '1');
 	});
 }
 
@@ -2174,7 +2331,19 @@ function saveconfig() {
 		}
 	}
 
+	cmd.push('uci set easyconfig.global=easyconfig');
 	cmd.push('uci set easyconfig.global.datarec_period=' + getValue('datarec_period'));
+
+	// description
+	var notes = getValue('system_notes');
+	if (notes != '') {
+		if (validateLengthRange(notes, 0, 4096) != 0) {
+			showMsg('Błąd w polu ' + getLabelText('system_notes'), true);
+			return;
+		}
+	}
+	cmd.push('uci set system.@system[0].notes="' + escapeShell(notes.replace(/\r?\n/g, '\\n')) + '"');
+	cmd.push('uci set easyconfig.global.showprelogin=' + (getValue('system_notes_showprelogin') ? '1' : '0'));
 
 	var flow = '0';
 	if (getValue('firewall_flowoffloading')) { flow = '1'; }

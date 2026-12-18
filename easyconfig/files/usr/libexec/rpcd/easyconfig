@@ -938,6 +938,9 @@ fi
 
 echo '},'
 
+echo '"notes":"'$(escapeJSON "$(uci -q get system.@system[0].notes)")'",'
+echo '"notes_showprelogin":"'$(uci -q get easyconfig.global.showprelogin)'"'
+
 echo '}'
 }
 
@@ -2680,6 +2683,20 @@ security() {
 
 ##############################################################################
 
+show_prelogin() {
+	json_init
+	json_add_array "response"
+	T=$(uci -q get easyconfig.global.showprelogin)
+	if [ "x$T" = "x1" ]; then
+		T=$(uci -q get system.@system[0].notes)
+		[ -n "$T" ] && json_add_string "" "$T"
+	fi
+	json_close_array
+	json_dump
+}
+
+##############################################################################
+
 case "$1" in
 	list)
 		echo '{'
@@ -2718,7 +2735,8 @@ case "$1" in
 		echo '"wol":{}',
 		echo '"wolwakeup":{"section":"string"}',
 		echo '"wlansifaces":{}',
-		echo '"security":{}'
+		echo '"security":{},'
+		echo '"prelogin":{}'
 		echo '}'
 	;;
 	call)
@@ -2830,6 +2848,9 @@ case "$1" in
 				;;
 			security)
 				security
+				;;
+			prelogin)
+				show_prelogin
 				;;
 		esac
 	;;
