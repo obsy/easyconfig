@@ -9806,6 +9806,7 @@ function diagnostics() {
 
 function showsecurity() {
 	ubus_call('easyconfig', 'security', {}, function(data) {
+		setValue('security_data', jsonEncode(data));
 		setValue('dropbear_enable', data.result.dropbear_enable == '1');
 		setValue('dropbear_passwordauth', data.result.dropbear_passwordauth == 'on' || data.result.dropbear_passwordauth == '1');
 		setValue('dropbear_port', data.result.dropbear_port);
@@ -9847,122 +9848,122 @@ function savesecurity() {
 		}
 	}
 
-	ubus_call('easyconfig', 'security', {}, function(data) {
-		var cmd = [];
-		if (pass1 != '') {
-			cmd.push('(echo "' + escapeShell(pass1) + '"; sleep 1; echo "' + escapeShell(pass1) + '") | passwd root');
+	var data = jsonDecode(getValue('security_data'));
+
+	var cmd = [];
+	if (pass1 != '') {
+		cmd.push('(echo "' + escapeShell(pass1) + '"; sleep 1; echo "' + escapeShell(pass1) + '") | passwd root');
+	}
+
+	var dropbear_restart_required = false;
+	var firewall_restart_required = false;
+
+	var dsec = data.result.dropbear_section;
+	if (dsec) {
+		tmp = (getValue('dropbear_enable') ? '1' : '0');
+		if (data.result.dropbear_enable != tmp) {
+			cmd.push('uci set dropbear.' + dsec + '.enable=' + tmp);
+			dropbear_restart_required = true;
 		}
-
-		var dropbear_restart_required = false;
-		var firewall_restart_required = false;
-
-		var dsec = data.result.dropbear_section;
-		if (dsec) {
-			tmp = (getValue('dropbear_enable') ? '1' : '0');
-			if (data.result.dropbear_enable != tmp) {
-				cmd.push('uci set dropbear.' + dsec + '.enable=' + tmp);
-				dropbear_restart_required = true;
+		tmp = (getValue('dropbear_passwordauth') ? 'on' : 'off');
+		if (data.result.dropbear_passwordauth != tmp) {
+			cmd.push('uci set dropbear.' + dsec + '.PasswordAuth=' + tmp);
+			dropbear_restart_required = true;
+		}
+		tmp = getValue('dropbear_port');
+		if (data.result.dropbear_port != tmp) {
+			cmd.push('uci set dropbear.' + dsec + '.Port=' + tmp);
+			if (data.result.firewall_wanssh_section) {
+				cmd.push('uci set firewall.' + data.result.firewall_wanssh_section + '.dest_port=' + tmp);
+				firewall_restart_required = true;
 			}
-			tmp = (getValue('dropbear_passwordauth') ? 'on' : 'off');
-			if (data.result.dropbear_passwordauth != tmp) {
-				cmd.push('uci set dropbear.' + dsec + '.PasswordAuth=' + tmp);
-				dropbear_restart_required = true;
-			}
-			tmp = getValue('dropbear_port');
-			if (data.result.dropbear_port != tmp) {
-				cmd.push('uci set dropbear.' + dsec + '.Port=' + tmp);
-				if (data.result.firewall_wanssh_section) {
-					cmd.push('uci set firewall.' + data.result.firewall_wanssh_section + '.dest_port=' + tmp);
-					firewall_restart_required = true;
-				}
-				dropbear_restart_required = true;
-			}
+			dropbear_restart_required = true;
 		}
+	}
 
-		tmp = getValue('firewall_wanssh_port');
-		if (!tmp && data.result.firewall_wanssh_section) {
-			cmd.push('uci -q del firewall.' + data.result.firewall_wanssh_section);
-			firewall_restart_required = true;
+	tmp = getValue('firewall_wanssh_port');
+	if (!tmp && data.result.firewall_wanssh_section) {
+		cmd.push('uci -q del firewall.' + data.result.firewall_wanssh_section);
+		firewall_restart_required = true;
+	}
+	if (tmp && data.result.firewall_wanssh_port != tmp) {
+		var section = data.result.firewall_wanssh_section;
+		if (!section) {
+			cmd.push('uci add firewall redirect');
+			section = '@redirect[-1]';
+			cmd.push('uci set firewall.' + section + '.name=wan_ssh');
+			cmd.push('uci set firewall.' + section + '.enabled=1');
+			cmd.push('uci set firewall.' + section + '.src=wan');
+			cmd.push('uci add_list firewall.' + section + '.proto=tcp');
+			cmd.push('uci set firewall.' + section + '.dest=lan');
 		}
-		if (tmp && data.result.firewall_wanssh_port != tmp) {
-			var section = data.result.firewall_wanssh_section;
-			if (!section) {
-				cmd.push('uci add firewall redirect');
-				section = '@redirect[-1]';
-				cmd.push('uci set firewall.' + section + '.name=wan_ssh');
-				cmd.push('uci set firewall.' + section + '.enabled=1');
-				cmd.push('uci set firewall.' + section + '.src=wan');
-				cmd.push('uci add_list firewall.' + section + '.proto=tcp');
-				cmd.push('uci set firewall.' + section + '.dest=lan');
-			}
-			cmd.push('uci set firewall.' + section + '.src_dport=' + tmp);
-			cmd.push('uci set firewall.' + section + '.dest_port=' + getValue('dropbear_port'));
-			firewall_restart_required = true;
-		}
+		cmd.push('uci set firewall.' + section + '.src_dport=' + tmp);
+		cmd.push('uci set firewall.' + section + '.dest_port=' + getValue('dropbear_port'));
+		firewall_restart_required = true;
+	}
 
-		tmp = getValue('firewall_wanhttp_port');
-		if (!tmp && data.result.firewall_wanhttp_section) {
-			cmd.push('uci -q del firewall.' + data.result.firewall_wanhttp_section);
-			firewall_restart_required = true;
+	tmp = getValue('firewall_wanhttp_port');
+	if (!tmp && data.result.firewall_wanhttp_section) {
+		cmd.push('uci -q del firewall.' + data.result.firewall_wanhttp_section);
+		firewall_restart_required = true;
+	}
+	if (tmp && data.result.firewall_wanhttp_port != tmp) {
+		var section = data.result.firewall_wanhttp_section;
+		if (!section) {
+			cmd.push('uci add firewall redirect');
+			section = '@redirect[-1]';
+			cmd.push('uci set firewall.' + section + '.name=wan_http');
+			cmd.push('uci set firewall.' + section + '.enabled=1');
+			cmd.push('uci set firewall.' + section + '.src=wan');
+			cmd.push('uci add_list firewall.' + section + '.proto=tcp');
+			cmd.push('uci set firewall.' + section + '.dest=lan');
 		}
-		if (tmp && data.result.firewall_wanhttp_port != tmp) {
-			var section = data.result.firewall_wanhttp_section;
-			if (!section) {
-				cmd.push('uci add firewall redirect');
-				section = '@redirect[-1]';
-				cmd.push('uci set firewall.' + section + '.name=wan_http');
-				cmd.push('uci set firewall.' + section + '.enabled=1');
-				cmd.push('uci set firewall.' + section + '.src=wan');
-				cmd.push('uci add_list firewall.' + section + '.proto=tcp');
-				cmd.push('uci set firewall.' + section + '.dest=lan');
-			}
-			cmd.push('uci set firewall.' + section + '.src_dport=' + tmp);
-			cmd.push('uci set firewall.' + section + '.dest_port=' + data.result.uhttpd_listen_http);
-			firewall_restart_required = true;
+		cmd.push('uci set firewall.' + section + '.src_dport=' + tmp);
+		cmd.push('uci set firewall.' + section + '.dest_port=' + data.result.uhttpd_listen_http);
+		firewall_restart_required = true;
+	}
+	tmp = getValue('firewall_wanhttps_port');
+	if (!tmp && data.result.firewall_wanhttps_section) {
+		cmd.push('uci -q del firewall.' + data.result.firewall_wanhttps_section);
+		firewall_restart_required = true;
+	}
+	if (tmp && data.result.firewall_wanhttps_port != tmp) {
+		var section = data.result.firewall_wanhttps_section;
+		if (!section) {
+			cmd.push('uci add firewall redirect');
+			section = '@redirect[-1]';
+			cmd.push('uci set firewall.' + section + '.name=wan_https');
+			cmd.push('uci set firewall.' + section + '.enabled=1');
+			cmd.push('uci set firewall.' + section + '.src=wan');
+			cmd.push('uci add_list firewall.' + section + '.proto=tcp');
+			cmd.push('uci set firewall.' + section + '.dest=lan');
 		}
-		tmp = getValue('firewall_wanhttps_port');
-		if (!tmp && data.result.firewall_wanhttps_section) {
-			cmd.push('uci -q del firewall.' + data.result.firewall_wanhttps_section);
-			firewall_restart_required = true;
-		}
-		if (tmp && data.result.firewall_wanhttps_port != tmp) {
-			var section = data.result.firewall_wanhttps_section;
-			if (!section) {
-				cmd.push('uci add firewall redirect');
-				section = '@redirect[-1]';
-				cmd.push('uci set firewall.' + section + '.name=wan_https');
-				cmd.push('uci set firewall.' + section + '.enabled=1');
-				cmd.push('uci set firewall.' + section + '.src=wan');
-				cmd.push('uci add_list firewall.' + section + '.proto=tcp');
-				cmd.push('uci set firewall.' + section + '.dest=lan');
-			}
-			cmd.push('uci set firewall.' + section + '.src_dport=' + tmp);
-			cmd.push('uci set firewall.' + section + '.dest_port=' + data.result.uhttpd_listen_https);
-			firewall_restart_required = true;
-		}
+		cmd.push('uci set firewall.' + section + '.src_dport=' + tmp);
+		cmd.push('uci set firewall.' + section + '.dest_port=' + data.result.uhttpd_listen_https);
+		firewall_restart_required = true;
+	}
 
-		tmp = (getValue('system_ttylogin') ? '1' : '0');
-		if (data.result.system_ttylogin != tmp) {
-			cmd.push('uci set system.@system[0].ttylogin=' + tmp);
-			cmd.push('/etc/init.d/system restart');
-		}
+	tmp = (getValue('system_ttylogin') ? '1' : '0');
+	if (data.result.system_ttylogin != tmp) {
+		cmd.push('uci set system.@system[0].ttylogin=' + tmp);
+		cmd.push('/etc/init.d/system restart');
+	}
 
-		if (dropbear_restart_required || firewall_restart_required) {
-			cmd.push('uci commit');
-		}
-		if (dropbear_restart_required) {
-			cmd.push('/etc/init.d/dropbear restart');
-		}
-		if (firewall_restart_required) {
-			cmd.push('/etc/init.d/firewall restart');
-		}
+	if (dropbear_restart_required || firewall_restart_required) {
+		cmd.push('uci commit');
+	}
+	if (dropbear_restart_required) {
+		cmd.push('/etc/init.d/dropbear restart');
+	}
+	if (firewall_restart_required) {
+		cmd.push('/etc/init.d/firewall restart');
+	}
 
-		execute(cmd, function() {
-			cleanField('password1');
-			cleanField('password2');
-			if (pass1 == '12345678') { showError('div_securitymsg', '', '<strong>UWAGA!</strong> Wymagana jest zmiana domyślnego hasła do routera!'); }
-			showsecurity();
-		});
+	execute(cmd, function() {
+		cleanField('password1');
+		cleanField('password2');
+		if (pass1 == '12345678') { showError('div_securitymsg', '', '<strong>UWAGA!</strong> Wymagana jest zmiana domyślnego hasła do routera!'); }
+		showsecurity();
 	});
 }
 

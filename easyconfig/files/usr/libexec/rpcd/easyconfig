@@ -2655,10 +2655,10 @@ security() {
 	echo '"dropbear_passwordauth":"'${SSHPA:-1}'",'
 	echo '"dropbear_port":"'${SSHP:-22}'",'
 
-#	HTTPP=$(uci -q -d, get uhttpd.main.listen_http | awk -F, '{for(i=1;i<=NF;i++)if($i~/.*\..*\..*\..*:/){gsub(/^.*:/,"");print $i; break}}')
-#	echo '"uhttpd_listen_http":"'$HTTPP'",'
-#	HTTPSP=$(uci -q -d, get uhttpd.main.listen_https | awk -F, '{for(i=1;i<=NF;i++)if($i~/.*\..*\..*\..*:/){gsub(/^.*:/,"");print $i; break}}')
-#	echo '"uhttpd_listen_https":"'$HTTPSP'",'
+	HTTPP=$(uci -q -d, get uhttpd.main.listen_http | awk -F, '{for(i=1;i<=NF;i++)if($i~/.*\..*\..*\..*:/){gsub(/^.*:/,"");print $i; break}}')
+	echo '"uhttpd_listen_http":"'${HTTPP:-80}'",'
+	HTTPSP=$(uci -q -d, get uhttpd.main.listen_https | awk -F, '{for(i=1;i<=NF;i++)if($i~/.*\..*\..*\..*:/){gsub(/^.*:/,"");print $i; break}}')
+	echo '"uhttpd_listen_https":"'${HTTPSP:-443}'",'
 
 	echo '"system_ttylogin":"'$(uci -q get system.@system[0].ttylogin)'",'
 
