@@ -1582,6 +1582,9 @@ function showconfig() {
 		if (keepalive.length == 2) {
 			setValue('wan_lcpef', parseInt(keepalive[0]));
 			setValue('wan_lcpei', parseInt(keepalive[1]));
+		} else {
+			setValue('wan_lcpef', '');
+			setValue('wan_lcpei', '');
 		}
 		setValue('wan_waninlan', config.wan_waninlan);
 		if (config.wan_proto == 'dhcp') {

@@ -671,7 +671,8 @@ echo '"lan_bridge_section":"'$LAN_BRIDGE_SECTION'",'
 
 wlancurrentchannels
 
-RADIOS=$(uci -q show wireless | awk -F. '/type=/{print $2}')
+WIRELESSCONFIG=$(uci -q show wireless)
+RADIOS=$(echo "$WIRELESSCONFIG" | awk -F. '/type=/{print $2}')
 echo '"wlan_devices":['
 for R in $RADIOS; do
 	echo '"'$R'",'
@@ -684,7 +685,7 @@ for R in $RADIOS; do
 	WLAN_CHANNEL=$(uci -q get wireless.$R.channel)
 	WLAN_BAND=$(uci -q get wireless.$R.band)
 	[ "x$WLAN_CHANNEL" = "xauto" ] && WLAN_CHANNEL=0
-	T=$(uci -q show wireless | awk -F. '/device='\'''${R}''\''$/{print $2}')
+	T=$(echo "$WIRELESSCONFIG"  | awk -F. '/device='\'''${R}''\''$/{print $2}')
 	WLAN_DISABLED=1
 	WLAN_SSID=""
 	WLAN_ENCRYPTION=""
@@ -2479,6 +2480,7 @@ show_networks() {
 	echo '"ports_mapping":'
 	jsonfilter -q -i /etc/board_ports.json -e '@' || echo '[]'
 	echo ','
+	WIRELESSCONFIG=$(uci -q show wireless)
 	WIRELESSSTATUS=$(ubus call network.wireless status 2>/dev/null || echo '{}')
 	echo '"networks":['
 	NETWORKS=$(uci show network | awk -F. '/\.proto='\''static'\''$/{print $2}')
@@ -2514,11 +2516,11 @@ show_networks() {
 		BUTTON="false"
 
 		WLAN_CLIENTS=0
-		RADIOS=$(uci -q show wireless | awk -F. '/type=/{print $2}')
+		RADIOS=$(echo "$WIRELESSCONFIG" | awk -F. '/type=/{print $2}')
 		for R in $RADIOS; do
 			echo '{"'$R'":{'
 			WLAN_DISABLED_RADIO=$(uci -q get wireless.$R.disabled)
-			T=$(uci -q show wireless | awk -F. '/device='\'''${R}''\''$/{print $2}')
+			T=$(echo "$WIRELESSCONFIG" | awk -F. '/device='\'''${R}''\''$/{print $2}')
 			WLAN_DISABLED=1
 			WLAN_SSID=""
 			WLAN_ENCRYPTION="psk2"
