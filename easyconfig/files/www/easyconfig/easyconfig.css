@@ -539,6 +539,11 @@ h3 {
 .table td {
   width: 10%;
   border: 1px solid var(--ec-line);
+  padding: 5px;
+}
+
+.table th {
+  padding: 5px;
 }
 
 .iconwithtext {

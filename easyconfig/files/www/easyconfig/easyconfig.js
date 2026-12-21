@@ -5580,7 +5580,7 @@ function clientscallback(sortby) {
 					setValue(tooltipId, slice.label, false);
 					setDisplay(tooltipId, true);
 				};
-				canvas.onmouseleave = function () { setDisplay(tooltipId, false); };
+				canvas.onmouseleave = function() { setDisplay(tooltipId, false); };
 			}
 
 			function objToSlices(obj, names) {
