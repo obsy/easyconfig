@@ -9011,8 +9011,20 @@ function showgps() {
 /*****************************************************************************/
 
 function showwol() {
-	ubus_call('easyconfig', 'wol', {}, function(data) {
-		var sorted = sortJSON(data.result, 'description', 'asc');
+	ubus_call('uci', 'get', { config: 'easyconfig', type: 'wol' }, function(data) {
+		var values = (data && data.values) ? data.values : {};
+		var list = [];
+		for (var name in values) {
+			if (!values.hasOwnProperty(name)) continue;
+			list.push({
+				section: values[name]['.name'],
+				description: values[name].description || '',
+				mac: values[name].mac || '',
+				broadcast: parseInt(values[name].broadcast) || 0,
+				button: parseInt(values[name].button) || 0
+			});
+		}
+		var sorted = sortJSON(list, 'description', 'asc');
 		if (sorted.length > 0) {
 			var html = '<div class="row space">';
 			html += '<div class="col-xs-6">Opis</div>';

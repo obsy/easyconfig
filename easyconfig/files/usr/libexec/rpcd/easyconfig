@@ -2411,21 +2411,6 @@ leds() {
 
 ##############################################################################
 
-show_wol() {
-	echo '{"result":['
-	T=$(uci show easyconfig | awk -F[.=] '/=wol$/{print $2}')
-	for i in $T; do
-		echo '{'
-		echo '"section":"'${i}'",'
-		echo '"description":"'$(escapeJSON "$(uci -q get easyconfig.$i.description)")'",'
-		echo '"mac":"'$(uci -q get easyconfig.$i.mac)'",'
-		echo '"broadcast":'$(uci -q get easyconfig.$i.broadcast)','
-		echo '"button":'$(uci -q get easyconfig.$i.button)
-		echo '},'
-	done
-	echo ']}'
-}
-
 wolwakeup() {
 	read input;
 	json_load "$input"
@@ -2734,7 +2719,6 @@ case "$1" in
 		echo '"adblock":{},'
 		echo '"nightmode":{},'
 		echo '"leds":{"action":"string"}',
-		echo '"wol":{}',
 		echo '"wolwakeup":{"section":"string"}',
 		echo '"wlansifaces":{}',
 		echo '"security":{},'
@@ -2838,9 +2822,6 @@ case "$1" in
 				;;
 			leds)
 				leds
-				;;
-			wol)
-				show_wol
 				;;
 			wolwakeup)
 				wolwakeup

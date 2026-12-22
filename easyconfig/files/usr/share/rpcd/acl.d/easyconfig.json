@@ -11,19 +11,20 @@
 		"description": "Easyconfig access role",
 		"read": {
 			"cgi-io": [ "exec" ],
+			"file": {
+				"*": [ "*" ]
+			},
 			"ubus": {
 				"*": [ "*" ]
 			},
-			"file": {
-				"*": [ "*" ]
-			}
+			"uci": [ "*" ]
 		},
 		"write": {
 			"cgi-io": [ "upload" ],
-			"ubus": {
+			"file": {
 				"*": [ "*" ]
 			},
-			"file": {
+			"ubus": {
 				"*": [ "*" ]
 			}
 		}
