@@ -237,11 +237,13 @@ for B in /sys/class/net/*/bridge; do
 			CNT=$(iw dev $IFNAME station dump 2>/dev/null | grep -c Station)
 			WLAN_CLIENTS=$((WLAN_CLIENTS + CNT))
 		else
-			PORTID=$(printf "%d" $(cat /sys/class/net/$BRIDGE/brif/$IFNAME/port_no))
-			CNT=$(echo "$BRIDGEMACS" | awk '/^\s*'$PORTID'\s.*no/{print $2}' | sort -u | wc -l)
-			BPORTS="${BPORTS} ${IFNAME};${CNT}"
-			ALLLAN_CLIENTS=$((ALLLAN_CLIENTS + CNT))
-			[ $BRIDGE = "br-lan" ] && LAN_CLIENTS=$((LAN_CLIENTS + CNT))
+			if [ -e $I/device ]; then
+				PORTID=$(printf "%d" $(cat /sys/class/net/$BRIDGE/brif/$IFNAME/port_no))
+				CNT=$(echo "$BRIDGEMACS" | awk '/^\s*'$PORTID'\s.*no/{print $2}' | sort -u | wc -l)
+				BPORTS="${BPORTS} ${IFNAME};${CNT}"
+				ALLLAN_CLIENTS=$((ALLLAN_CLIENTS + CNT))
+				[ $BRIDGE = "br-lan" ] && LAN_CLIENTS=$((LAN_CLIENTS + CNT))
+			fi
 		fi
 	done
 done
